@@ -29,7 +29,7 @@ var _t := 0.0
 var _underwater := false
 var _notices: Array = []
 var _notice_showing := false
-const NOTICE_SPEAKERS := ["Objective complete", "Objective", "Achievement unlocked", "Harbor Board"]
+const NOTICE_SPEAKERS := ["Objective complete", "Objective", "Achievement unlocked", "Harbor Board", "Tip"]
 
 
 func _ready() -> void:

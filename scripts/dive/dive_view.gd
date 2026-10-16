@@ -155,6 +155,7 @@ func _process(delta: float) -> void:
 				break
 		_handle_events()
 		_update_radio(delta)
+		_update_tutorial()
 	if not _ending:
 		_sub.position = _sub.position.move_toward(_tile_center(sim.pos), TS / 0.12 * delta)
 	_sub.facing = sim.facing
@@ -393,3 +394,24 @@ func _start_rescue(lifted: bool = false) -> void:
 	tw.tween_callback(func() -> void:
 		Game.finish_dive(sim)
 		finished.emit())
+
+
+## One-time onboarding tips, triggered by what the player is actually doing.
+func _update_tutorial() -> void:
+	var p := Game.progress
+	if int(p.stats.safe_returns) >= 3:
+		return
+	var tip := ""
+	var flag := ""
+	if not sim.cargo.is_empty() and not p.has_flag("tut_cargo"):
+		flag = "tut_cargo"
+		tip = "Ore goes into your cargo hold. You can drill LEFT and RIGHT too, just never up."
+	elif not sim.at_surface() and sim.oxygen_ratio() < 0.6 and not p.has_flag("tut_air"):
+		flag = "tut_air"
+		tip = "Keep an eye on the O2 bar. To get home, swim UP through the tunnel you dug."
+	elif sim.at_surface() and sim.left_surface and not sim.cargo.is_empty() and not p.has_flag("tut_dock"):
+		flag = "tut_dock"
+		tip = "Made it! Press DOCK (or E) to sell your haul and see the family."
+	if flag != "":
+		p.set_flag(flag)
+		hud.show_radio({"speaker": "Tip", "text": tip}, true)
