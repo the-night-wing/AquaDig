@@ -82,6 +82,12 @@ Rough income at max level before storage caps (worth checking against active div
 
 The owner's direction: almost endless, but you can reach the bottom "after some long time".
 
+> **Model rule (owner's call): pacing and balance tuning are never done by the top-tier models.** Hand the estimator runs,
+> curve tweaks in `store.json` / ore values, and the number-crunching in this milestone to a cheaper model (Sonnet or
+> Haiku), as a subagent or a separate session. The top-tier model may write the estimator's harness and assertions, and
+> review the result, but it doesn't do the tuning itself. The same applies to any later balance pass (idle rates in M1,
+> family-goal prices in M4).
+
 - A headless pacing estimator (a test script): for each set of upgrade levels, compute oxygen range in rows, drill time per
   rock tier, and cargo value per trip, giving shells per hour by depth band. Add up the total cost of maxing the store and
   the estimated hours to the bottom.
@@ -137,7 +143,7 @@ You said the current calendar wasn't the design you had in mind. Ideas, if one f
 
 ## Order
 
-M1 → M2 → M3 → M4 run back to back without check-ins. M5 starts once you describe the calendar you want. M6 waits for the
+M1 → M2 → M3 → M4 run back to back without check-ins, with M3's tuning delegated to a cheaper model (see the M3 model rule). M5 starts once you describe the calendar you want. M6 waits for the
 phone, keys or push approval. M7 comes after real playtests.
 
 ## Open questions
