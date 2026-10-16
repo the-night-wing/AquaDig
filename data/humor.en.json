@@ -1,6 +1,11 @@
 {
 	"_comment": "Humorous events. 'away_news' plays when Miso docks ('while you were in the depths'). Effects may give small shells or set cosmetic home flags; they never take anything away. 'followup' queues another news item for the next dock.",
 	"away_news": [
+		{"id": "harbor_net", "requires_idle": "net", "lines": [{"speaker": "Nori", "text": "While you were in the depths: One of them winked at me."}]},
+		{"id": "harbor_crab_trap", "requires_idle": "crab_trap", "lines": [{"speaker": "Nori", "text": "While you were in the depths: The crabs brought their own cutlery. We kept it."}]},
+		{"id": "harbor_kelp", "requires_idle": "kelp", "lines": [{"speaker": "Luma", "text": "While you were in the depths: The noodle shop says it tastes like ambition."}]},
+		{"id": "harbor_magnet", "requires_idle": "magnet", "lines": [{"speaker": "Old Brine", "text": "While you were in the depths: Found my keys. And somebody else’s submarine keys."}]},
+		{"id": "harbor_sifter", "requires_idle": "sifter", "lines": [{"speaker": "Pip", "text": "While you were in the depths: It squeaks in C major. The beach is learning harmony."}]},
 		{
 			"id": "wife_pregnant",
 			"once": true,

@@ -27,5 +27,7 @@
 	{"key": "tuition_complete", "name": "The Big Dream", "desc": "Fund Pip's course.", "goal": "tuition"},
 	{"key": "house_complete", "name": "Home Is Where the Purr Is", "desc": "Finish the family home.", "goal": "house"},
 	{"key": "hamster_dad", "name": "Grandpa Eleven Times", "desc": "Hear the family news about Pip's hamster.", "flag": "hamsters", "hidden": true},
-	{"key": "artifact_collection", "name": "Museum of Odd Things", "desc": "Collect 10 discoveries.", "discoveries": 10, "hidden": true}
+	{"key": "artifact_collection", "name": "Museum of Odd Things", "desc": "Collect 10 discoveries.", "discoveries": 10, "hidden": true},
+	{"key": "first_crab", "name": "Claw and Order", "desc": "Collect your first crab.", "idle_lifetime": "crab_trap", "min": 1},
+	{"key": "harbor_built", "name": "Busy Harbor", "desc": "Build all five idle generators.", "idle_built": 5}
 ]

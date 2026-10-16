@@ -74,6 +74,8 @@ static func random_curio(p: Progress, rng: RandomNumberGenerator, also_avoid: Ar
 static func _eligible(p: Progress, e: Dictionary) -> bool:
 	if int(p.stats.dives) < int(e.get("min_dives", 0)):
 		return false
+	if e.has("requires_idle") and not p.idle_unlocked(e.requires_idle):
+		return false
 	if e.has("requires_flag") and not p.has_flag(e.requires_flag):
 		return false
 	if e.has("requires_not_goal") and p.goals_done.has(e.requires_not_goal):

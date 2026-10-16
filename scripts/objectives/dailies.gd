@@ -30,7 +30,7 @@ static func refresh(p: Progress, date_key: String) -> bool:
 		return false
 	var eligible: Array = []
 	for d: Dictionary in pool():
-		if d.get("requires_net", false) and not p.net.unlocked:
+		if d.has("requires_idle") and not p.idle_unlocked(d.requires_idle):
 			continue
 		if int(p.stats.deepest_m) < int(d.get("min_deepest", 0)):
 			continue

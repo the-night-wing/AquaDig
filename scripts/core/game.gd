@@ -58,6 +58,7 @@ func load_game() -> void:
 		world.apply_modified(mods)
 	progress.net_advance(time.now_utc())
 	Dailies.refresh(progress, time.local_date_key())
+	refresh_idle_unlocks()
 	check_achievements()
 	if data.is_empty():
 		queue_story("intro", "Shellhaven")
@@ -163,7 +164,7 @@ func finish_dive(sim: DiveSim) -> void:
 				lines.append({"speaker": "Pip", "text": "Ooh, %s! That goes in the Museum of Odd Things." % str(item.get("name", "")).to_lower()})
 				objective_done.append_array(game_event("curio_banked"))
 		if value > 0 and not progress.net.unlocked:
-			progress.unlock_net(time.now_utc())
+			refresh_idle_unlocks()
 			progress.add_journal("first_haul", "The First Haul", "Miso sold his first copper. Nori lent us a fishing net with a bad back.")
 	if not lines.is_empty():
 		home_queue.append({"title": "Rescued!" if rescued else "Back at the dock", "lines": lines})
@@ -312,3 +313,31 @@ func _setup_input() -> void:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = pads[action]
 		InputMap.action_add_event(action, jb)
+
+
+## Free generators open when their configured requirements become true.
+func refresh_idle_unlocks() -> void:
+	for d: Dictionary in Progress.idle_defs():
+		if int(d.get("unlock_shells", 0)) == 0 and int(d.get("unlock_scrap", 0)) == 0 and progress.idle_requirement(d.id).is_empty():
+			progress.idle_unlock(d.id, time.now_utc())
+
+
+## Collection routes each generator through the same reward and event flow.
+func collect_idle(id: String = "") -> Array:
+	var lines: Array = []
+	for d: Dictionary in Progress.idle_defs():
+		if id != "" and id != d.id:
+			continue
+		var result := progress.idle_claim(d.id, time.now_utc())
+		if int(result.units) == 0:
+			continue
+		lines.append({"speaker": d.owner, "text": "%d %s: %d shells and %d scrap. %s" % [result.units, d.unit_plural, result.shells, result.scrap, d.get("claim_line", "A good day's work.")]})
+		lines.append_array(game_event("idle_claim", {"key": d.id, "amount": int(result.units)}))
+		if d.id == "net":
+			lines.append_array(game_event("fish", {"amount": int(result.units)}))
+		if int(result.scrap) > 0:
+			lines.append_array(game_event("scrap_total", {"total": int(progress.stats.scrap_total)}))
+	if not lines.is_empty():
+		save_game()
+		changed.emit()
+	return lines

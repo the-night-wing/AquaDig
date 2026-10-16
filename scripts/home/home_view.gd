@@ -83,7 +83,7 @@ func _ready() -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	col.add_child(grid)
 	var buttons := [
-		["Family", _open_goals], ["Store", _open_store], ["Net", _open_net], ["Board", _open_board],
+		["Family", _open_goals], ["Store", _open_store], ["Harbor", _open_net], ["Board", _open_board],
 		["Scrapbook", _open_scrapbook], ["Trophies", _open_trophies], ["Calendar", _open_calendar], ["Settings", _open_settings],
 	]
 	for b: Array in buttons:
@@ -94,7 +94,7 @@ func _ready() -> void:
 		grid.add_child(btn)
 		if b[0] == "Board":
 			_board_button = btn
-		if b[0] == "Net":
+		if b[0] == "Harbor":
 			_net_button = btn
 
 	_build_dialogue()
@@ -132,7 +132,7 @@ func _refresh() -> void:
 
 func _refresh_net_button() -> void:
 	var p := Game.progress
-	_net_button.text = "Net (%d)" % int(p.net.stored) if p.net.unlocked and int(p.net.stored) > 0 else "Net"
+	_net_button.text = "Harbor (%d)" % p.idle_total_stored() if p.idle_total_stored() > 0 else "Harbor"
 	_net_button.modulate.a = 1.0 if p.net.unlocked else 0.6
 	var claimable := 0
 	for t: Dictionary in p.dailies.get("tasks", []):
@@ -381,44 +381,79 @@ func _open_store() -> void:
 
 
 func _open_net() -> void:
-	var box := _open("Nori's Fishing Net")
+	var box := _open("Idle Harbor")
 	var p := Game.progress
-	var now := Game.time.now_utc()
-	p.net_advance(now)
-	if not p.net.unlocked:
-		box.add_child(UiKit.label("Nori will lend you a net once you sell your first haul.", 18, UiKit.TEXT, true))
-		_close_row(box)
-		return
-	box.add_child(UiKit.label("%d / %d fish in the net" % [int(p.net.stored), p.net_capacity()], 24, UiKit.ACCENT))
-	var nxt := p.net_seconds_to_next()
-	var status := "Full! It stopped catching." if nxt < 0 else "Next fish in about %d min." % ceili(nxt / 60.0)
-	box.add_child(UiKit.label(status + " Fish sell for %d shells each." % Progress.FISH_VALUE, 16, UiKit.MUTED, true))
-	var claim := UiKit.button("Collect & sell", func() -> void:
-		var fish := Game.progress.net_claim(Game.time.now_utc())
-		if fish > 0:
-			Sfx.play("pickup")
-			var lines := [{"speaker": "Nori", "text": "%d fish! That's %d shells. One of them winked at me." % [fish, fish * Progress.FISH_VALUE]}]
-			lines.append_array(Game.game_event("fish"))
-			Game.save_game()
-			Game.notify_changed()
-			Game.home_queue.append({"title": "Catch of the Day", "lines": lines})
-			_close_modal()
-			_play_next_scene(), 56)
-	claim.disabled = int(p.net.stored) <= 0
-	box.add_child(claim)
-	for kind: String in ["capacity", "efficiency"]:
-		if p.net_upgrade_available(kind):
-			var label := "Bigger net (+4 storage)" if kind == "capacity" else "Better knots (faster catch)"
-			var b := UiKit.secondary(UiKit.button("%s — %d" % [label, Progress.NET_UPGRADE_COST[kind]], func() -> void:
-				if Game.progress.buy_net_upgrade(kind, Game.time.now_utc()):
+	p.idle_advance_all(Game.time.now_utc())
+	box.add_child(UiKit.label("The harbor works while you're away, up to 6 hours. Storage is limited; collect to make room.", 15, UiKit.MUTED, true))
+	var collect_all := UiKit.button("Collect all (%d)" % p.idle_total_stored(), func() -> void: _collect_idle(""), 48)
+	collect_all.disabled = p.idle_total_stored() == 0
+	box.add_child(collect_all)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 480)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 14)
+	scroll.add_child(list)
+	for d: Dictionary in Progress.idle_defs():
+		var id: String = d.id
+		var state := p._idle_state(id)
+		list.add_child(UiKit.label(d.name + (" · Lv %d" % int(state.level) if state.unlocked else ""), 21, UiKit.ACCENT))
+		list.add_child(UiKit.label(d.desc, 14, UiKit.TEXT, true))
+		if not state.unlocked:
+			var requirement := p.idle_requirement(id)
+			var unlock := UiKit.secondary(UiKit.button(requirement if requirement != "" else "Build: %d shells + %d scrap" % [int(d.unlock_shells), int(d.unlock_scrap)], func() -> void:
+				if p.idle_unlock(id, Game.time.now_utc()):
+					Sfx.play("buy")
+					var notices := Game.game_event("idle_built", {"total": p.idle_built()})
+					Game.save_game()
+					Game.notify_changed()
+					if not notices.is_empty():
+						Game.home_queue.append({"title": "Harbor progress", "lines": notices})
+						_close_modal()
+						_play_next_scene()
+					else:
+						_open_net(), 46))
+			unlock.disabled = requirement != "" or p.shells < int(d.unlock_shells) or p.scrap < int(d.unlock_scrap)
+			list.add_child(unlock)
+			continue
+		var nxt := p.idle_seconds_to_next(id)
+		var status := "Full" if nxt < 0 else "Next in %d:%02d" % [nxt / 60, nxt % 60]
+		list.add_child(UiKit.label("%d / %d %s · %s" % [int(state.stored), p.idle_capacity(id), d.unit_plural, status], 16, UiKit.GOOD, true))
+		var returns := "%d shells each" % int(d.shells)
+		if int(d.get("scrap_per_unit", 0)) > 0:
+			returns += " + %d scrap" % int(d.scrap_per_unit)
+		if int(d.get("scrap_every", 0)) > 0:
+			returns += " + 1 scrap per %d" % int(d.scrap_every)
+		list.add_child(UiKit.label(returns, 14, UiKit.MUTED, true))
+		var claim := UiKit.button("Collect", func() -> void: _collect_idle(id), 46)
+		claim.disabled = int(state.stored) == 0
+		list.add_child(claim)
+		var cost := p.idle_upgrade_cost(id)
+		if not cost.is_empty():
+			var upgrade := UiKit.secondary(UiKit.button("Upgrade: %d shells + %d scrap" % [int(cost[0]), int(cost[1])], func() -> void:
+				if p.idle_upgrade(id, Game.time.now_utc()):
 					Sfx.play("buy")
 					Game.save_game()
 					Game.notify_changed()
-					_open_net(), 48))
-			b.disabled = p.shells < int(Progress.NET_UPGRADE_COST[kind])
-			box.add_child(b)
-	box.add_child(UiKit.label("The net works while you're away, up to 4 hours. It's a supplement, not a career.", 14, UiKit.MUTED, true))
+					_open_net(), 46))
+			upgrade.disabled = p.shells < int(cost[0]) or p.scrap < int(cost[1])
+			list.add_child(upgrade)
+		else:
+			list.add_child(UiKit.label("Fully upgraded", 14, UiKit.GOOD))
 	_close_row(box)
+
+
+func _collect_idle(id: String) -> void:
+	var lines := Game.collect_idle(id)
+	if lines.is_empty():
+		_open_net()
+		return
+	Sfx.play("pickup")
+	Game.home_queue.append({"title": "Harbor Harvest", "lines": lines})
+	_close_modal()
+	_play_next_scene()
 
 
 func _open_scrapbook() -> void:

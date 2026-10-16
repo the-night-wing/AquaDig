@@ -1,0 +1,42 @@
+[
+	{
+		"id": "net", "name": "Fishing Net", "unit": "fish", "unit_plural": "fish",
+		"seconds": 1200, "capacity": 6, "shells": 6, "scrap_every": 0,
+		"unlock_shells": 0, "unlock_scrap": 0, "requires": {"first_sale": true},
+		"upgrade_base": 120, "max_level": 6,
+		"desc": "Nori's old net with a bad back. Catches fish while you dive.",
+		"owner": "Nori", "claim_line": "One of them winked at me."
+	},
+	{
+		"id": "crab_trap", "name": "Crab Catcher", "unit": "crab", "unit_plural": "crabs",
+		"seconds": 1800, "capacity": 5, "shells": 14, "scrap_every": 2,
+		"unlock_shells": 300, "unlock_scrap": 5, "requires": {"goal": "lamp"},
+		"upgrade_base": 220, "max_level": 6,
+		"desc": "A cage on a rope. Catches crabs, and the crabs bring junk with them. One scrap for every two crabs.",
+		"owner": "Nori", "claim_line": "The crabs brought their own cutlery. We kept it."
+	},
+	{
+		"id": "kelp", "name": "Kelp Farm", "unit": "kelp bundle", "unit_plural": "kelp bundles",
+		"seconds": 1500, "capacity": 8, "shells": 9, "scrap_every": 0,
+		"unlock_shells": 450, "unlock_scrap": 4,
+		"upgrade_base": 260, "max_level": 6,
+		"desc": "Luma's underwater garden off the pier. Kelp sells to the noodle shop. The noodle shop asks no questions.",
+		"owner": "Luma", "claim_line": "The noodle shop says it tastes like ambition."
+	},
+	{
+		"id": "magnet", "name": "Salvage Magnet", "unit": "scrap haul", "unit_plural": "scrap hauls",
+		"seconds": 900, "capacity": 8, "shells": 0, "scrap_per_unit": 1,
+		"unlock_shells": 650, "unlock_scrap": 12, "requires": {"flag": "ferry"},
+		"upgrade_base": 380, "max_level": 6,
+		"desc": "A huge electromagnet dangling off the dock. Pulls scrap off the seabed. Also everyone's keys.",
+		"owner": "Old Brine", "claim_line": "Found my keys. And somebody else’s submarine keys."
+	},
+	{
+		"id": "sifter", "name": "Junk Sifter", "unit": "sifted bucket", "unit_plural": "sifted buckets",
+		"seconds": 2400, "capacity": 6, "shells": 4, "scrap_per_unit": 2,
+		"unlock_shells": 1500, "unlock_scrap": 30,
+		"upgrade_base": 700, "max_level": 6,
+		"desc": "Pip's invention: a rotating drum that sifts beach sand for scrap and shells. It squeaks in C major.",
+		"owner": "Pip", "claim_line": "It squeaks in C major. The beach is learning harmony."
+	}
+]

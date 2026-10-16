@@ -64,6 +64,7 @@ func _draw() -> void:
 	draw_set_transform(_offset, 0.0, Vector2(_scale, _scale))
 	_draw_room()
 	_draw_window()
+	_draw_harbor()
 	_draw_shelves()
 	_draw_desk()
 	_draw_table()
@@ -390,3 +391,33 @@ func _draw_wall_calendar() -> void:
 	draw_arc(today, 5.5, 0, TAU, 12, Color("d9534f"), 1.5)
 	var pulse := 0.5 + 0.5 * sin(_t * 2.0)
 	draw_circle(r.position + Vector2(r.size.x - 5, 4), 2.5, Color(1, 1, 1, 0.5 + 0.5 * pulse))
+
+
+## Dock equipment appears through the window as each neighbor joins the harbor.
+func _draw_harbor() -> void:
+	for i in Progress.idle_defs().size():
+		var d: Dictionary = Progress.idle_defs()[i]
+		if not progress.idle_unlocked(d.id):
+			continue
+		var at := Vector2(380 + i * 25, 166)
+		var full := int(progress._idle_state(d.id).stored) >= progress.idle_capacity(d.id)
+		var tint := Color("ffd166") if full else Color("91b9bc")
+		draw_line(at, at + Vector2(0, 24), Color("6b4128"), 1.5)
+		match d.id:
+			"net", "crab_trap":
+				draw_rect(Rect2(at + Vector2(-8, 16), Vector2(16, 12)), tint, false, 1.5)
+				for j in 3:
+					draw_line(at + Vector2(-5 + j * 5, 16), at + Vector2(-5 + j * 5, 28), tint, 1.0)
+			"kelp":
+				for j in 3:
+					draw_line(at + Vector2(-6 + j * 6, 27), at + Vector2(-6 + j * 6 + sin(_t + j) * 3, 12), Color("69bf7c"), 3.0)
+			"magnet":
+				draw_line(at + Vector2(-7, 0), at + Vector2(-7, -10), tint, 3.0)
+				draw_line(at + Vector2(-7, -10), at + Vector2(4, -10), tint, 3.0)
+				draw_arc(at + Vector2(0, 20), 6, 0, PI, 12, Color("d9534f"), 4.0)
+			"sifter":
+				draw_circle(at + Vector2(0, 18), 8, tint)
+				var angle := _t * 2.0
+				draw_line(at + Vector2(0, 18), at + Vector2(cos(angle), sin(angle)) * 7 + Vector2(0, 18), Color("6b4128"), 2.0)
+		if full:
+			draw_circle(at + Vector2(0, -4), 3, Color("ffd166"))

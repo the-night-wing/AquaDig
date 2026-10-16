@@ -13,7 +13,7 @@ func _init() -> void:
 		"test_bedrock_never_breaks", "test_oxygen_only_underwater", "test_rescue_on_empty_oxygen",
 		"test_full_cargo_blocks_ore", "test_treasure_once", "test_frame_rate_independent_drilling",
 		"test_crab_damage_cooldown", "test_upgrades", "test_sell_once", "test_goals",
-		"test_net_offline_math", "test_net_clock_backwards", "test_save_roundtrip_and_backup",
+		"test_idle_harbor", "test_idle_migration", "test_net_offline_math", "test_net_clock_backwards", "test_save_roundtrip_and_backup",
 		"test_humor_chain_and_gentle_effects", "test_curio_goes_to_cargo",
 		"test_wreck_and_scrap", "test_roof_needs_scrap", "test_puffer_blocks_then_calms",
 		"test_eel_zap_needs_line_of_sight", "test_eel_cooldown_and_pass", "test_objectives_once",
@@ -760,3 +760,52 @@ func test_heat_and_hull() -> void:
 	check(not sim.is_hot(), "coolant loop cancels heat")
 	p.levels.hull = 10
 	check(is_equal_approx(p.damage_factor(), 0.28), "hull 10 takes 28% damage")
+
+
+func test_idle_harbor() -> void:
+	var p := Progress.new()
+	p.shells = 100000
+	p.scrap = 10000
+	check(not p.idle_unlock("net", 1000), "net requires first sale")
+	check(not p.idle_unlock("crab_trap", 1000), "crab requires lamp goal")
+	check(not p.idle_unlock("magnet", 1000), "magnet requires ferry discovery")
+	p.stats.earned_dive = 1
+	p.goals_done.append("lamp")
+	p.set_flag("ferry")
+	for d: Dictionary in Progress.idle_defs():
+		var shells_before := p.shells
+		var scrap_before := p.scrap
+		check(p.idle_unlock(d.id, 1000), "build " + str(d.id))
+		check(p.shells == shells_before - int(d.unlock_shells) and p.scrap == scrap_before - int(d.unlock_scrap), "build deducts " + str(d.id))
+		p.idle_advance(d.id, 1000 + int(d.seconds))
+		check(int(p._idle_state(d.id).stored) == 1, "production " + str(d.id))
+		var cost := p.idle_upgrade_cost(d.id)
+		check(int(cost[0]) == int(d.upgrade_base) and int(cost[1]) == 2, "first upgrade cost " + str(d.id))
+		check(p.idle_upgrade(d.id, 1000 + int(d.seconds)), "upgrade " + str(d.id))
+		check(int(p.idle_upgrade_cost(d.id)[0]) == int(round(float(d.upgrade_base) * 1.7)), "upgrade curve " + str(d.id))
+		while p.idle_upgrade(d.id, 1000 + int(d.seconds)):
+			pass
+		check(p.idle_upgrade_cost(d.id).is_empty() and int(p._idle_state(d.id).level) == int(d.max_level), "max level " + str(d.id))
+	var first := p.idle_claim("crab_trap", 2800)
+	check(int(first.scrap) == 0 and int(p._idle_state("crab_trap").scrap_carry) == 1, "odd crab carries half a scrap")
+	p._idle_state("crab_trap").stored = 1
+	var second := p.idle_claim("crab_trap", 2800)
+	check(int(second.scrap) == 1 and int(p._idle_state("crab_trap").scrap_carry) == 0, "second crab completes scrap")
+	var restored := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(restored.idle == p.idle and restored.idle_built() == 5, "all five round-trip")
+	var bank := restored.shells
+	var total := restored.idle_claim_all(50000)
+	check(int(total.units) > 0 and restored.shells == bank + int(total.shells), "collect all pays exactly once")
+	check(int(restored.idle_claim_all(50000).units) == 0, "collect all repeat empty")
+	for d: Dictionary in Progress.idle_defs():
+		check(restored.idle_seconds_to_next(d.id) > 0, "claim makes room " + str(d.id))
+
+
+func test_idle_migration() -> void:
+	var p := Progress.from_dict({"schema_version": 1, "net": {"unlocked": true, "capacity_level": 1, "efficiency_level": 1, "stored": 4, "remainder": 300, "last_utc": 12345, "lifetime": 27}})
+	check(p.net.level == 3 and p.net.stored == 4 and p.net.remainder == 300, "v1 upgrades map to level 3 with catch intact")
+	check(p.net.last_utc == 12345 and p.net.lifetime == 27, "migration preserves timestamp and lifetime")
+	check(int(p.idle_upgrade_cost("net")[1]) == 6, "migration charges correct scrap")
+	check(int(p.to_dict().schema_version) == 2 and p.to_dict().has("idle"), "schema v2 serializes idle")
+	var locked := Progress.from_dict({"schema_version": 1, "net": {"unlocked": false}})
+	check(not locked.net.unlocked and locked.net.level == 0, "locked legacy net stays locked")

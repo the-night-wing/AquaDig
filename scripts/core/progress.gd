@@ -3,15 +3,12 @@ extends RefCounted
 ## Durable meta-progression: shells, upgrades, family goals, fishing net,
 ## scrapbook and stats. Pure data + rules; no rendering, no autoload access.
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 const MAX_LEVEL := 15
 
 ## Fishing net (initial tuning from the design doc).
 const FISH_VALUE := 6
-const NET_SECONDS_PER_FISH := [1200, 900]
-const NET_CAPACITY := [6, 10]
-const NET_MAX_OFFLINE := 4 * 3600
-const NET_UPGRADE_COST := {"capacity": 120, "efficiency": 200}
+const NET_MAX_OFFLINE := 6 * 3600
 ## Dock visits with a goal READY before the cosmetic "delayed" dialogue may play.
 const DELAY_VISITS := 3
 
@@ -47,7 +44,12 @@ var flags: Array = []
 var seen_story: Array = []
 var humor_seen: Array = []
 var humor_pending: Array = []
-var net := {"unlocked": false, "capacity_level": 0, "efficiency_level": 0, "stored": 0, "remainder": 0, "last_utc": 0, "lifetime": 0}
+## Idle generators by id: {unlocked, level, stored, remainder, last_utc, lifetime, scrap_carry}.
+var idle: Dictionary = {}
+## The fishing net, kept as its own name because a lot of the game talks about it.
+var net: Dictionary:
+	get:
+		return _idle_state("net")
 var prefs := {"sfx": true, "music": true, "reduced_shake": false, "story": true}
 ## Optional daily Harbor Board: {date, max_date, tasks: [{id, progress, claimed}]}.
 var dailies: Dictionary = {}
@@ -298,89 +300,207 @@ func note_dock_visit_for_goals() -> String:
 	return ""
 
 
-# --- Fishing net ------------------------------------------------------------
+# --- Idle harbor (fishing net, crab catcher, kelp, magnet, sifter) ------------
+# Each generator accrues capped production from saved timestamps (no background
+# process). A backward clock awards nothing and keeps the old reference so the
+# same interval can never be counted twice.
 
+static func idle_defs() -> Array:
+	var data: Variant = Content.load_json("res://data/idle.json")
+	return data if data is Array else []
+
+
+static func idle_def(id: String) -> Dictionary:
+	for d: Dictionary in idle_defs():
+		if d.id == id:
+			return d
+	return {}
+
+
+func _idle_state(id: String) -> Dictionary:
+	if not idle.has(id):
+		idle[id] = {"unlocked": false, "level": 0, "stored": 0, "remainder": 0, "last_utc": 0, "lifetime": 0, "scrap_carry": 0}
+	return idle[id]
+
+
+func idle_unlocked(id: String) -> bool:
+	return bool(_idle_state(id).unlocked)
+
+
+func idle_seconds(id: String) -> int:
+	var lvl := maxi(1, int(_idle_state(id).level))
+	return maxi(60, int(round(float(idle_def(id).get("seconds", 1200)) * pow(0.85, lvl - 1))))
+
+
+func idle_capacity(id: String) -> int:
+	var lvl := maxi(1, int(_idle_state(id).level))
+	return int(idle_def(id).get("capacity", 6)) + 2 * (lvl - 1)
+
+
+func idle_unlock(id: String, now: int, free: bool = false) -> bool:
+	var s := _idle_state(id)
+	var d := idle_def(id)
+	if d.is_empty() or s.unlocked or (not free and not idle_requirement(id).is_empty()):
+		return false
+	if not free:
+		if shells < int(d.get("unlock_shells", 0)) or scrap < int(d.get("unlock_scrap", 0)):
+			return false
+		shells -= int(d.get("unlock_shells", 0))
+		scrap -= int(d.get("unlock_scrap", 0))
+		stats.spent_gear += int(d.get("unlock_shells", 0))
+	s.unlocked = true
+	s.level = 1
+	s.stored = 0
+	s.remainder = 0
+	s.last_utc = now
+	return true
+
+
+## Empty means the data-defined prerequisite is satisfied.
+func idle_requirement(id: String) -> String:
+	var req: Dictionary = idle_def(id).get("requires", {})
+	if req.get("first_sale", false) and int(stats.earned_dive) <= 0:
+		return "Sell your first haul"
+	if req.has("goal") and not goals_done.has(req.goal):
+		return "Complete " + str(Content.goal(req.goal).get("title", req.goal))
+	if req.has("flag") and not has_flag(req.flag):
+		return "Find the sunken ferry"
+	return ""
+
+
+func idle_built() -> int:
+	var count := 0
+	for d: Dictionary in idle_defs():
+		if idle_unlocked(d.id):
+			count += 1
+	return count
+
+
+func idle_claim_all(now: int) -> Dictionary:
+	var total := {"units": 0, "shells": 0, "scrap": 0}
+	for d: Dictionary in idle_defs():
+		var result := idle_claim(d.id, now)
+		for key: String in total:
+			total[key] += int(result[key])
+	return total
+
+
+## [shells, scrap] for the next level, or [] when maxed.
+func idle_upgrade_cost(id: String) -> Array:
+	var s := _idle_state(id)
+	var d := idle_def(id)
+	if not s.unlocked or int(s.level) >= int(d.get("max_level", 6)):
+		return []
+	var lvl := int(s.level)
+	return [int(round(float(d.get("upgrade_base", 150)) * pow(1.7, lvl - 1))), 2 * lvl]
+
+
+func idle_upgrade(id: String, now: int) -> bool:
+	var cost := idle_upgrade_cost(id)
+	if cost.is_empty() or shells < int(cost[0]) or scrap < int(cost[1]):
+		return false
+	idle_advance(id, now)
+	shells -= int(cost[0])
+	scrap -= int(cost[1])
+	stats.spent_gear += int(cost[0])
+	_idle_state(id).level = int(_idle_state(id).level) + 1
+	return true
+
+
+func idle_advance_all(now: int) -> void:
+	for d: Dictionary in idle_defs():
+		idle_advance(d.id, now)
+
+
+func idle_advance(id: String, now: int) -> void:
+	var s := _idle_state(id)
+	if not s.unlocked:
+		return
+	var last: int = s.last_utc
+	if now <= last:
+		return
+	var cap := idle_capacity(id)
+	var elapsed := clampi(now - last, 0, NET_MAX_OFFLINE)
+	s.last_utc = now
+	if int(s.stored) >= cap:
+		s.remainder = 0
+		return
+	var spf := idle_seconds(id)
+	var total: int = int(s.remainder) + elapsed
+	var added := mini(total / spf, cap - int(s.stored))
+	s.stored = int(s.stored) + added
+	if int(s.stored) >= cap:
+		s.remainder = 0
+	else:
+		s.remainder = total % spf
+
+
+## Seconds until the next unit, or -1 when full/locked.
+func idle_seconds_to_next(id: String) -> int:
+	var s := _idle_state(id)
+	if not s.unlocked or int(s.stored) >= idle_capacity(id):
+		return -1
+	return idle_seconds(id) - int(s.remainder)
+
+
+## Collects and sells/banks everything stored. Returns {units, shells, scrap}
+## (all zero on a repeat claim).
+func idle_claim(id: String, now: int) -> Dictionary:
+	idle_advance(id, now)
+	var s := _idle_state(id)
+	var d := idle_def(id)
+	var units: int = s.stored
+	if units <= 0:
+		return {"units": 0, "shells": 0, "scrap": 0}
+	if units >= idle_capacity(id):
+		s.remainder = 0
+	s.stored = 0
+	s.lifetime = int(s.lifetime) + units
+	var value := units * int(d.get("shells", 0))
+	var got_scrap := units * int(d.get("scrap_per_unit", 0))
+	var every := int(d.get("scrap_every", 0))
+	if every > 0:
+		var carry := int(s.scrap_carry) + units
+		got_scrap += carry / every
+		s.scrap_carry = carry % every
+	shells += value
+	scrap += got_scrap
+	stats.earned_net += value
+	stats.scrap_total += got_scrap
+	return {"units": units, "shells": value, "scrap": got_scrap}
+
+
+func idle_total_stored() -> int:
+	var n := 0
+	for d: Dictionary in idle_defs():
+		if idle_unlocked(d.id):
+			n += int(_idle_state(d.id).stored)
+	return n
+
+
+# Fishing-net shorthands (the first idle generator).
 func net_seconds_per_fish() -> int:
-	return NET_SECONDS_PER_FISH[clampi(net.efficiency_level, 0, 1)]
+	return idle_seconds("net")
 
 
 func net_capacity() -> int:
-	return NET_CAPACITY[clampi(net.capacity_level, 0, 1)]
+	return idle_capacity("net")
 
 
 func unlock_net(now: int) -> void:
-	if net.unlocked:
-		return
-	net.unlocked = true
-	net.stored = 0
-	net.remainder = 0
-	net.last_utc = now
+	idle_unlock("net", now, true)
 
 
-## Accrues capped offline production exactly once. A backward clock awards nothing
-## and keeps the old reference so the same interval can't be counted twice.
 func net_advance(now: int) -> void:
-	if not net.unlocked:
-		return
-	var last: int = net.last_utc
-	if now <= last:
-		return
-	var cap := net_capacity()
-	var elapsed := clampi(now - last, 0, NET_MAX_OFFLINE)
-	net.last_utc = now
-	if net.stored >= cap:
-		net.remainder = 0
-		return
-	var spf := net_seconds_per_fish()
-	var total: int = int(net.remainder) + elapsed
-	var added := mini(total / spf, cap - int(net.stored))
-	net.stored += added
-	if net.stored >= cap:
-		net.remainder = 0
-	else:
-		net.remainder = total % spf
+	idle_advance_all(now)
 
 
-## Seconds until the next fish, or -1 when full/locked.
 func net_seconds_to_next() -> int:
-	if not net.unlocked or net.stored >= net_capacity():
-		return -1
-	return net_seconds_per_fish() - int(net.remainder)
+	return idle_seconds_to_next("net")
 
 
-## Claims and sells stored fish. Returns fish claimed (0 on repeat claims).
 func net_claim(now: int) -> int:
-	net_advance(now)
-	var fish: int = net.stored
-	if fish <= 0:
-		return 0
-	var was_full: bool = fish >= net_capacity()
-	net.stored = 0
-	if was_full:
-		net.remainder = 0
-	net.lifetime += fish
-	var value := fish * FISH_VALUE
-	shells += value
-	stats.earned_net += value
-	return fish
-
-
-func net_upgrade_available(kind: String) -> bool:
-	var key := kind + "_level"
-	return net.unlocked and net.has(key) and int(net[key]) < 1
-
-
-func buy_net_upgrade(kind: String, now: int) -> bool:
-	if not net_upgrade_available(kind):
-		return false
-	var cost: int = NET_UPGRADE_COST[kind]
-	if shells < cost:
-		return false
-	net_advance(now)
-	shells -= cost
-	stats.spent_gear += cost
-	net[kind + "_level"] = 1
-	return true
+	return int(idle_claim("net", now).units)
 
 
 # --- Serialization ----------------------------------------------------------
@@ -410,7 +530,7 @@ func to_dict() -> Dictionary:
 		"seen_story": seen_story.duplicate(),
 		"humor_seen": humor_seen.duplicate(),
 		"humor_pending": humor_pending.duplicate(),
-		"net": net.duplicate(),
+		"idle": idle.duplicate(true),
 		"prefs": prefs.duplicate(),
 		"dailies": dailies.duplicate(true),
 		"achievements": achievements.duplicate(true),
@@ -453,11 +573,25 @@ static func from_dict(d: Dictionary) -> Progress:
 	var visits: Variant = d.get("goal_ready_visits", {})
 	if visits is Dictionary:
 		p.goal_ready_visits = visits
-	var net_d: Variant = d.get("net", {})
-	if net_d is Dictionary:
-		for k: String in p.net:
-			if net_d.has(k):
-				p.net[k] = bool(net_d[k]) if k == "unlocked" else int(net_d[k])
+	var idle_d: Variant = d.get("idle", {})
+	if int(d.get("schema_version", 1)) < 2:
+		var old: Variant = d.get("net", {})
+		if old is Dictionary:
+			var migrated: Dictionary = old.duplicate()
+			migrated["level"] = 1 + int(old.get("capacity_level", 0)) + int(old.get("efficiency_level", 0)) if old.get("unlocked", false) else 0
+			idle_d = {"net": migrated}
+	if idle_d is Dictionary:
+		for definition: Dictionary in idle_defs():
+			var saved: Variant = idle_d.get(definition.id, {})
+			if not saved is Dictionary:
+				continue
+			var state := p._idle_state(definition.id)
+			for k: String in state:
+				if saved.has(k):
+					state[k] = bool(saved[k]) if k == "unlocked" else maxi(0, int(saved[k]))
+			state.level = clampi(int(state.level), 1, int(definition.max_level)) if state.unlocked else 0
+			state.stored = mini(int(state.stored), p.idle_capacity(definition.id)) if state.unlocked else 0
+			state.remainder = mini(int(state.remainder), p.idle_seconds(definition.id) - 1)
 	var prefs_d: Variant = d.get("prefs", {})
 	if prefs_d is Dictionary:
 		for k: String in p.prefs:

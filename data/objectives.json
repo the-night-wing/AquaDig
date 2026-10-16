@@ -17,5 +17,8 @@
 	{"id": "FIRST_CRYSTAL", "title": "Hums Faintly", "desc": "Mine a lantern crystal.", "event": "crystal", "reward": 40},
 	{"id": "VALVE_1", "title": "Something Down There", "desc": "Turn an ancient pressure valve in the Deep Quiet (below 220 m).", "event": "valve", "reward": 60},
 	{"id": "VALVE_3", "title": "Three Turns", "desc": "Turn all three valves to open the machine.", "event": "valve", "min": 3, "reward": 150},
-	{"id": "HEART", "title": "The Heart of the Sea", "desc": "Find what the machine was guarding.", "event": "heart", "reward": 200}
+	{"id": "HEART", "title": "The Heart of the Sea", "desc": "Find what the machine was guarding.", "event": "heart", "reward": 200},
+	{"id": "FIRST_CRAB", "title": "A Clawful of Junk", "desc": "Collect from the Crab Catcher.", "event": "idle_claim", "key": "crab_trap", "reward": 20},
+	{"id": "FIRST_KELP", "title": "Sea Vegetables", "desc": "Collect a kelp harvest.", "event": "idle_claim", "key": "kelp", "reward": 20},
+	{"id": "HARBOR_BUILT", "title": "Everyone Has a Hobby", "desc": "Build all five harbor generators.", "event": "idle_built", "min": 5, "reward": 60}
 ]

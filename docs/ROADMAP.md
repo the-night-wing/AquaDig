@@ -42,7 +42,7 @@ The UI, saving and migration aren't.
 
 ---
 
-## M1 — Finish the Idle Harbor (next)
+## M1 — Finish the Idle Harbor ✅
 
 Goal: all five generators work end to end, and their earnings stay small compared with diving (spec §9: 10–20% of income).
 
@@ -151,3 +151,13 @@ phone, keys or push approval. M7 comes after real playtests.
 1. What should the Family Calendar look like? (M5)
 2. May I force-push the squashed `main` to GitHub? (M6)
 3. Is about 25 hours to reach 8 km the right ballpark? (M3; I'll use it unless you say otherwise.)
+
+
+## Execution log — 2026-10-16
+
+- M1 implemented: five-generator Harbor panel, prerequisite gates, full idle serialization with v1 migration,
+  owner claim dialogue, harbor news, objectives/achievements and dock equipment/full cues.
+- Validation: 484 rule checks pass; `tests/smoke.gd` loads every gameplay script and constructs main/home/dive.
+  Live godot-ai check confirmed the Harbor panel with all five generators built and 33 stored units.
+- M5 owner decision: optional dated family events with small rewards. Proceed without further questions.
+- M3 pacing delegated to the available cheaper Luna model, following the roadmap's model rule.

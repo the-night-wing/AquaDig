@@ -14,6 +14,10 @@ static func catalog() -> Array:
 static func progress_of(p: Progress, a: Dictionary) -> Vector2i:
 	if a.has("stat"):
 		return Vector2i(int(p.stats.get(a.stat, 0)), int(a.min))
+	if a.has("idle_built"):
+		return Vector2i(p.idle_built(), int(a.idle_built))
+	if a.has("idle_lifetime"):
+		return Vector2i(int(p._idle_state(a.idle_lifetime).lifetime), int(a.get("min", 1)))
 	if a.has("net_lifetime"):
 		return Vector2i(int(p.net.lifetime), int(a.net_lifetime))
 	if a.has("decor"):
