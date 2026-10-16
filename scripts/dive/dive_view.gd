@@ -83,6 +83,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.dock_pressed.connect(_dock)
 	hud.sonar_pressed.connect(_ping)
+	hud.lift_pressed.connect(func() -> void: sim.lift())
 	hud.pause_toggled.connect(func(on: bool) -> void:
 		_paused = on
 		if on:
@@ -138,6 +139,8 @@ func _process(delta: float) -> void:
 	# Polled (not _input) so touch buttons and injected actions behave the same as keys.
 	if Input.is_action_just_pressed("pause") and not _ending:
 		hud.set_paused(not hud.is_paused())
+	elif Input.is_action_just_pressed("lift") and not _paused:
+		sim.lift()
 	elif Input.is_action_just_pressed("sonar") and not _paused:
 		_ping()
 	elif Input.is_action_just_pressed("dock") and not _paused and sim.at_surface():
@@ -278,6 +281,8 @@ func _handle_events() -> void:
 				Sfx.play("warn")
 			"depth_record":
 				sim.say("New personal record: %d m! Pip will want to hear about this." % int(e.depth), 3.0)
+			"lift":
+				_start_rescue(true)
 			"rescue":
 				_start_rescue()
 	if sim.max_depth > _depth_reported:
@@ -358,14 +363,15 @@ func _dock() -> void:
 	finished.emit()
 
 
-func _start_rescue() -> void:
+func _start_rescue(lifted: bool = false) -> void:
 	if _ending:
 		return
 	_ending = true
 	hud.set_paused(false)
-	Sfx.play("rescue")
-	sim.say("Rescue buoy deployed! Hold on to your whiskers...", 3.0)
+	Sfx.play("splash" if lifted else "rescue")
+	sim.say("Lift bag inflated! Going up, cargo and all. Whee." if lifted else "Rescue buoy deployed! Hold on to your whiskers...", 3.0)
 	_sub.rescued = true
+	_sub.lift_bag = lifted
 	var tw := create_tween()
 	tw.tween_interval(0.6)
 	tw.tween_property(_sub, "position", _tile_center(WorldModel.START), 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

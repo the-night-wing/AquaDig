@@ -10,6 +10,7 @@ var drilling := false
 var drill_level := 1
 var at_surface := true
 var rescued := false
+var lift_bag := false
 
 var _t := 0.0
 var _spin := 0.0
@@ -109,8 +110,12 @@ func _draw() -> void:
 	if rescued:
 		# Rescue buoy tethered on top.
 		draw_line(bob + Vector2(0, -12), bob + Vector2(0, -34), Color("f4f1e8"), 1.5)
-		draw_circle(bob + Vector2(0, -40), 9, Color("ff5a4f"))
-		draw_circle(bob + Vector2(0, -40), 4, Color("f4f1e8"))
+		if lift_bag:
+			Paint.ellipse(self, bob + Vector2(0, -44), Vector2(14, 17), Color("ffd34d"), 0.0, 2.0)
+			draw_arc(bob + Vector2(-4, -50), 6, 3.6, 4.6, 6, Color(1, 1, 1, 0.8), 2.0)
+		else:
+			draw_circle(bob + Vector2(0, -40), 9, Color("ff5a4f"))
+			draw_circle(bob + Vector2(0, -40), 4, Color("f4f1e8"))
 
 
 static func _circle_texture(r: int) -> ImageTexture:

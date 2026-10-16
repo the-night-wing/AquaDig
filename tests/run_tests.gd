@@ -18,7 +18,7 @@ func _init() -> void:
 		"test_wreck_and_scrap", "test_roof_needs_scrap", "test_puffer_blocks_then_calms",
 		"test_eel_zap_needs_line_of_sight", "test_eel_cooldown_and_pass", "test_objectives_once",
 		"test_dailies_date_and_claims", "test_dailies_clock_rollback", "test_achievements_state_and_sync",
-		"test_grotto_world", "test_jelly_sting_cooldown", "test_sonar_gadget",
+		"test_grotto_world", "test_jelly_sting_cooldown", "test_sonar_gadget", "test_lift_bag",
 	]:
 		_current = t
 		call(t)
@@ -554,3 +554,16 @@ func test_sonar_gadget() -> void:
 	check(sim.ping(), "ping again after cooldown")
 	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
 	check(r.gadgets.sonar, "gadget persists")
+
+
+func test_lift_bag() -> void:
+	var p := Progress.new()
+	var sim := _sim(null, p)
+	sim.pos = Vector2i(16, 30)
+	check(not sim.lift(), "no lift bag without the gadget")
+	p.shells = 600
+	check(p.buy_gadget("lift_bag") and p.shells == 100, "lift bag costs 500")
+	var at_surface := _sim(null, p)
+	check(not at_surface.lift(), "no lift from the surface")
+	check(sim.lift() and sim.result == DiveSim.Result.LIFTED, "lift ends the dive as lifted")
+	check(not sim.lift(), "once per dive")

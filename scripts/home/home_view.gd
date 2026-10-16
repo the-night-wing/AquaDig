@@ -363,30 +363,36 @@ func _open_workshop() -> void:
 		b.custom_minimum_size.x = 96
 		b.disabled = not p.can_buy_upgrade(key)
 		row.add_child(b)
-	var srow := HBoxContainer.new()
-	srow.add_theme_constant_override("separation", 10)
-	box.add_child(srow)
-	var sv := VBoxContainer.new()
-	sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	srow.add_child(sv)
-	var owned: bool = p.gadgets.sonar
-	sv.add_child(UiKit.label("Sonar Ping" + ("  (owned)" if owned else ""), 20, UiKit.ACCENT))
-	sv.add_child(UiKit.label("Press Q / PING to reveal ore and creatures nearby. Lights up the dark grotto for a moment.", 15, UiKit.MUTED, true))
-	var sb := UiKit.button("OWNED" if owned else "%d" % int(Progress.GADGET_COST.sonar), func() -> void:
-		if Game.progress.buy_gadget("sonar"):
-			Sfx.play("buy")
-			var done := Game.game_event("upgrade", {"key": "sonar"})
-			Game.save_game()
-			Game.notify_changed()
-			if not done.is_empty():
-				Game.home_queue.append({"title": "Progress", "lines": done})
-				_close_modal()
-				_play_next_scene()
-			else:
-				_open_workshop(), 52)
-	sb.custom_minimum_size.x = 96
-	sb.disabled = owned or p.shells < int(Progress.GADGET_COST.sonar)
-	srow.add_child(sb)
+	var gadget_info := [
+		["sonar", "Sonar Ping", "Press Q / PING to reveal ore and creatures nearby. Lights up the dark grotto for a moment."],
+		["lift_bag", "Lift Bag", "Once per dive, below 20 m: press L / LIFT to float straight home and KEEP your cargo."],
+	]
+	for gi: Array in gadget_info:
+		var gkey: String = gi[0]
+		var srow := HBoxContainer.new()
+		srow.add_theme_constant_override("separation", 10)
+		box.add_child(srow)
+		var sv := VBoxContainer.new()
+		sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		srow.add_child(sv)
+		var owned: bool = p.gadgets.get(gkey, false)
+		sv.add_child(UiKit.label(str(gi[1]) + ("  (owned)" if owned else ""), 20, UiKit.ACCENT))
+		sv.add_child(UiKit.label(gi[2], 15, UiKit.MUTED, true))
+		var sb := UiKit.button("OWNED" if owned else "%d" % int(Progress.GADGET_COST[gkey]), func() -> void:
+			if Game.progress.buy_gadget(gkey):
+				Sfx.play("buy")
+				var done := Game.game_event("upgrade", {"key": gkey})
+				Game.save_game()
+				Game.notify_changed()
+				if not done.is_empty():
+					Game.home_queue.append({"title": "Progress", "lines": done})
+					_close_modal()
+					_play_next_scene()
+				else:
+					_open_workshop(), 52)
+		sb.custom_minimum_size.x = 96
+		sb.disabled = owned or p.shells < int(Progress.GADGET_COST[gkey])
+		srow.add_child(sb)
 	var quips := ["\"Your grandpa's drill was pointy. Pointy is for amateurs.\"", "\"Upgrades or family? Both, kid. One at a time.\"", "\"I'm not saying it's held together by tape. I'm saying the tape is load-bearing.\""]
 	box.add_child(UiKit.label("Old Brine: " + quips[Game.rng.randi_range(0, quips.size() - 1)], 15, UiKit.MUTED, true))
 	_close_row(box)

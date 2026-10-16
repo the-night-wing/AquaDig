@@ -124,6 +124,8 @@ func finish_dive(sim: DiveSim) -> void:
 		var lost_text := "Unbanked cargo lost (%d items). Tunnels, upgrades and shells are safe." % lost if lost > 0 else "Nothing in the hold to lose. Tunnels, upgrades and shells are safe."
 		lines.append({"speaker": "", "text": lost_text})
 	else:
+		if sim.result == DiveSim.Result.LIFTED:
+			lines.append({"speaker": "Old Brine", "text": "Came up on the lift bag, eh? Bag's deflated, cargo's dry. I'll patch it for the next dive, free of charge. This once. Every time."})
 		progress.stats.safe_returns += 1
 		var sellable: Array = []
 		var scrap_n := 0
@@ -272,6 +274,7 @@ func _setup_input() -> void:
 		"pause": [KEY_ESCAPE, KEY_P],
 		"dock": [KEY_E, KEY_ENTER],
 		"sonar": [KEY_Q, KEY_F],
+		"lift": [KEY_L],
 	}
 	for action: String in binds:
 		if not InputMap.has_action(action):

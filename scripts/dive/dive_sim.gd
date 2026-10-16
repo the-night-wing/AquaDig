@@ -4,7 +4,7 @@ extends RefCounted
 ## treasure). Ported from the TypeScript prototype. Rendering reads its state
 ## and drains `events`; nothing here touches nodes.
 
-enum Result { NONE, RESCUED }
+enum Result { NONE, RESCUED, LIFTED }
 
 const VECTORS := {
 	"up": Vector2i(0, -1), "down": Vector2i(0, 1),
@@ -57,6 +57,7 @@ var wreck_found := false
 var sonar_cooldown := 0.0
 ## Seconds the last sonar ping keeps revealing things (0 = not active).
 var sonar_time := 0.0
+var lift_used := false
 var left_surface := false
 var max_depth := 0
 var elapsed := 0.0
@@ -480,3 +481,17 @@ func load_dict(d: Dictionary) -> void:
 	left_surface = bool(d.get("left_surface", false))
 	max_depth = int(d.get("max_depth", 0))
 	elapsed = float(d.get("elapsed", 0.0))
+
+
+## Lift Bag gadget: once per dive, float straight home KEEPING the cargo.
+func can_lift() -> bool:
+	return progress.gadgets.get("lift_bag", false) and not lift_used and not at_surface() and result == Result.NONE
+
+
+func lift() -> bool:
+	if not can_lift():
+		return false
+	lift_used = true
+	result = Result.LIFTED
+	events.append({"type": "lift"})
+	return true

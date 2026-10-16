@@ -6,6 +6,7 @@ signal dock_pressed
 signal pause_toggled(paused: bool)
 signal rescue_requested
 signal sonar_pressed
+signal lift_pressed
 
 var root: Control
 var _oxygen_bar: ProgressBar
@@ -19,6 +20,8 @@ var _radio_speaker: Label
 var _radio_text: Label
 var _dock_button: Button
 var _sonar_button: Button
+var _lift_button: Button
+var _can_lift := false
 var _pause_menu: Control
 var _radio_time := 0.0
 var _fill_style: StyleBoxFlat
@@ -93,8 +96,8 @@ func _ready() -> void:
 	_radio_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_radio_panel.offset_left = 12
 	_radio_panel.offset_right = -12
-	_radio_panel.offset_bottom = -250
-	_radio_panel.offset_top = -340
+	_radio_panel.offset_bottom = -296
+	_radio_panel.offset_top = -390
 	_radio_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_radio_panel.visible = false
 	root.add_child(_radio_panel)
@@ -122,6 +125,16 @@ func _ready() -> void:
 	_sonar_button.add_theme_color_override("font_color", Color("8ff0dc"))
 	_sonar_button.visible = false
 	root.add_child(_sonar_button)
+
+	_lift_button = UiKit.secondary(UiKit.button("LIFT", func() -> void: lift_pressed.emit(), 56))
+	_lift_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_lift_button.offset_left = -240
+	_lift_button.offset_right = -136
+	_lift_button.offset_top = -276
+	_lift_button.offset_bottom = -216
+	_lift_button.add_theme_color_override("font_color", Color("ffd34d"))
+	_lift_button.visible = false
+	root.add_child(_lift_button)
 
 	var pad := preload("res://scripts/ui/touch_pad.gd").new()
 	add_child(pad)
@@ -153,6 +166,8 @@ func refresh(sim: DiveSim, delta: float) -> void:
 	_sonar_button.visible = p.gadgets.get("sonar", false) and not sim.at_surface() and _pause_menu == null
 	_sonar_button.text = "PING" if sim.sonar_cooldown <= 0.0 else "%d" % ceili(sim.sonar_cooldown)
 	_sonar_button.disabled = sim.sonar_cooldown > 0.0
+	_can_lift = sim.can_lift()
+	_lift_button.visible = _can_lift and _pause_menu == null and sim.depth() >= 20
 	_dock_button.text = "Dock & sell (%d)" % sim.cargo_value() if not sim.cargo.is_empty() else "Dock at home"
 	if _radio_time > 0.0:
 		_radio_time -= delta
@@ -204,6 +219,10 @@ func set_paused(on: bool) -> void:
 		shake.button_pressed = Game.progress.prefs.reduced_shake
 		shake.toggled.connect(func(v: bool) -> void: Game.progress.prefs.reduced_shake = v)
 		box.add_child(shake)
+		if _can_lift:
+			box.add_child(UiKit.button("Inflate the lift bag (keep cargo)", func() -> void:
+				set_paused(false)
+				lift_pressed.emit()))
 		if _underwater:
 			box.add_child(UiKit.secondary(UiKit.button("Call the rescue buoy (lose cargo)", func() -> void:
 				set_paused(false)

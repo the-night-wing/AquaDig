@@ -15,7 +15,7 @@ const NET_MAX_OFFLINE := 4 * 3600
 const NET_UPGRADE_COST := {"capacity": 120, "efficiency": 200}
 ## Dock visits with a goal READY before the cosmetic "delayed" dialogue may play.
 const DELAY_VISITS := 3
-const GADGET_COST := {"sonar": 350}
+const GADGET_COST := {"sonar": 350, "lift_bag": 500}
 
 var world_seed := 7241
 var shells := 0
@@ -23,7 +23,7 @@ var shells := 0
 var scrap := 0
 var objectives_done: Array = []
 ## One-time gadgets bought at the workshop.
-var gadgets := {"sonar": false}
+var gadgets := {"sonar": false, "lift_bag": false}
 var levels := {"drill": 1, "oxygen": 1, "cargo": 1}
 var stats := {
 	"dives": 0, "safe_returns": 0, "rescues": 0, "deepest_m": 0,
