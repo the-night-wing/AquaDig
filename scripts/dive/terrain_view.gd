@@ -56,6 +56,24 @@ func _draw_tile(x: int, y: int, m: int, shade: float) -> void:
 				draw_circle(dp, 1.6, base.darkened(0.18))
 			if world.get_tile(x, y - 1) == WorldModel.Mat.WATER and y > WorldModel.SEABED and h > 0.55:
 				_kelp(p + Vector2(TS * (0.2 + h * 0.6), 0), h)
+		WorldModel.Mat.ANCIENT:
+			var plate := Color("23434a")
+			draw_rect(r, plate)
+			draw_rect(Rect2(p + Vector2(3, 3), Vector2(TS - 6, TS - 6)), plate.lightened(0.12), false, 2.0)
+			for k in 4:
+				draw_circle(p + Vector2(6 + (k % 2) * (TS - 12), 6 + (k / 2) * (TS - 12)), 2.0, Color("4f7d84"))
+		WorldModel.Mat.DOOR:
+			draw_rect(r, Color("1b3238"))
+			Paint.ellipse(self, c, Vector2(TS * 0.46, TS * 0.46), Color("35636b"), 0.0, 3.0, Color("0f2226"))
+			draw_line(c + Vector2(-TS * 0.3, 0), c + Vector2(TS * 0.3, 0), Color("0f2226"), 3.0)
+		WorldModel.Mat.VALVE:
+			draw_rect(r, Color("2c3d40"))
+			var wheel := Color("c98a3a")
+			draw_arc(c, 13.0, 0, TAU, 24, wheel, 4.0, true)
+			for k in 4:
+				var a := k * PI / 4.0 + h
+				draw_line(c - Vector2(cos(a), sin(a)) * 13.0, c + Vector2(cos(a), sin(a)) * 13.0, wheel, 3.0)
+			draw_circle(c, 4.0, wheel.darkened(0.3))
 		WorldModel.Mat.CRYSTAL:
 			# Dark grotto rock; the crystal cluster itself is drawn glowing in glow_view.
 			draw_rect(r, Color("3d3f5c").darkened(shade * 0.5))

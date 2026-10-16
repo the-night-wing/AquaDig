@@ -13,7 +13,7 @@ const SEABED := 6
 const SURFACE_Y := 4
 const START := Vector2i(16, 4)
 
-enum Mat { WATER, SAND, ROCK, COPPER, GOLD, BEDROCK, CURIO, WRECK, SCRAP, CRYSTAL }
+enum Mat { WATER, SAND, ROCK, COPPER, GOLD, BEDROCK, CURIO, WRECK, SCRAP, CRYSTAL, ANCIENT, VALVE, DOOR }
 
 const INFO := {
 	Mat.WATER: {"name": "Open water", "time": 0.0, "value": 0},
@@ -26,6 +26,9 @@ const INFO := {
 	Mat.WRECK: {"name": "Old hull plank", "time": 0.45, "value": 0},
 	Mat.SCRAP: {"name": "Scrap metal", "time": 0.7, "value": 0},
 	Mat.CRYSTAL: {"name": "Lantern crystal", "time": 1.4, "value": 120},
+	Mat.ANCIENT: {"name": "Ancient machine wall", "time": INF, "value": 0},
+	Mat.VALVE: {"name": "Pressure valve", "time": 1.2, "value": 0},
+	Mat.DOOR: {"name": "Sealed door", "time": INF, "value": 0},
 }
 
 ## Materials that become a cargo item when drilled (and so need free cargo space).
@@ -34,6 +37,13 @@ const COLLECTIBLE := [Mat.COPPER, Mat.GOLD, Mat.CURIO, Mat.SCRAP, Mat.CRYSTAL]
 ## The Lantern Grotto: dark caves below this row (darkness fades in over a few rows).
 const GROTTO_ROW := 78
 const JELLY_COUNT := 9
+
+## The Deep Quiet: an ancient machine sealed at the bottom of the sea. Turning
+## (drilling) all three pressure valves opens its door; the Heart waits inside.
+const MACHINE_RECT := Rect2i(9, 139, 14, 9)
+const MACHINE_DOOR := [Vector2i(15, 139), Vector2i(16, 139)]
+const MACHINE_HEART := Vector2i(16, 144)
+const VALVES := [Vector2i(4, 126), Vector2i(27, 131), Vector2i(20, 118)]
 
 ## The sunken ferry in the Old Shipping Lanes: hull rect, open interior, and its bell.
 const WRECK_RECT := Rect2i(3, 42, 12, 6)
@@ -134,6 +144,7 @@ func _add_extras() -> void:
 	for e: Dictionary in EEL_TUNNELS:
 		_carve_row(e.row, e.x0, e.x1)
 	_build_wreck()
+	_build_machine()
 	_place_jellies()
 
 
@@ -184,6 +195,8 @@ func _place_jellies() -> void:
 	var candidates: Array = []
 	for y in range(GROTTO_ROW + 3, HEIGHT - 4):
 		for x in range(2, WIDTH - 2):
+			if MACHINE_RECT.grow(2).has_point(Vector2i(x, y)):
+				continue
 			if tiles[idx(x, y)] == Mat.WATER and tiles[idx(x, y - 1)] == Mat.WATER and tiles[idx(x, y + 1)] == Mat.WATER:
 				candidates.append(Vector2i(x, y))
 	while jelly_spawns.size() < JELLY_COUNT and not candidates.is_empty():
@@ -301,3 +314,32 @@ static func is_solid(m: int) -> bool:
 
 static func depth_m(y: int) -> int:
 	return maxi(0, (y - SEABED + 1) * 2)
+
+
+func _build_machine() -> void:
+	var r := MACHINE_RECT
+	for y in range(r.position.y - 1, r.end.y):
+		for x in range(r.position.x - 1, r.end.x + 1):
+			if y >= HEIGHT - 1 or x <= 0 or x >= WIDTH - 1:
+				continue
+			var edge := x < r.position.x or x >= r.end.x or y < r.position.y
+			var wall := x == r.position.x or x == r.end.x - 1 or y == r.position.y or y == r.end.y - 1
+			if edge:
+				tiles[idx(x, y)] = Mat.ROCK
+			elif wall:
+				tiles[idx(x, y)] = Mat.ANCIENT
+			else:
+				tiles[idx(x, y)] = Mat.WATER
+	for d: Vector2i in MACHINE_DOOR:
+		tiles[idx(d.x, d.y)] = Mat.DOOR
+	for v: Vector2i in VALVES:
+		tiles[idx(v.x, v.y)] = Mat.VALVE
+		# A ring of ancient plating with one open side marks each valve.
+		for o: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+			tiles[idx(v.x + o.x, v.y + o.y)] = Mat.ANCIENT
+		tiles[idx(v.x, v.y - 1)] = Mat.ROCK
+
+
+func open_machine_door() -> void:
+	for d: Vector2i in MACHINE_DOOR:
+		set_tile(d.x, d.y, Mat.WATER)

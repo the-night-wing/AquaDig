@@ -6,7 +6,7 @@ Engine: **Godot 4.7.2-stable**, Compatibility renderer, portrait. Package: `com.
 
 - [x] JDK 17 and the Android SDK are set in Editor Settings → Export → Android (already configured on the dev machine).
 - [x] A debug keystore exists (`%APPDATA%/Godot/keystores/debug.keystore`) and is used automatically for debug exports.
-- [ ] **Install the Godot 4.7.2 export templates** (Editor → Manage Export Templates → Download). Nothing exports without them.
+- [x] Godot 4.7.2 export templates installed (official .tpz, SHA512 verified). Project setting `import_etc2_astc` is enabled (required for Android).
 - [ ] Create a **release keystore** outside the repo. Enter its path and password in the export dialog or through the
       `GODOT_ANDROID_KEYSTORE_RELEASE_*` environment variables. Never put them in `export_presets.cfg`.
 

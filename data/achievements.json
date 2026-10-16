@@ -14,6 +14,8 @@
 	{"key": "depth_200", "name": "Who Turned Off the Sea?", "desc": "Reach 200 m.", "stat": "deepest_m", "min": 200},
 	{"key": "first_crystal", "name": "Shiny and Slightly Humming", "desc": "Mine a lantern crystal.", "stat": "crystal_mined", "min": 1},
 	{"key": "crystal_25", "name": "Crystal Clear", "desc": "Mine 25 lantern crystals.", "stat": "crystal_mined", "min": 25},
+	{"key": "depth_250", "name": "Rock Bottom (Literally)", "desc": "Reach 250 m.", "stat": "deepest_m", "min": 250},
+	{"key": "sea_heart", "name": "Deep Thoughts", "desc": "Find the Heart of the Sea.", "flag": "sea_heart", "hidden": true},
 	{"key": "crab_no_damage", "name": "Claws for Concern", "desc": "Take the crab's treasure without a pinch.", "flag": "crab_no_damage", "hidden": true},
 	{"key": "first_secret", "name": "Curious Paws", "desc": "Find the sunken ferry.", "flag": "ferry", "hidden": true},
 	{"key": "eel_dodger", "name": "Ohm My God", "desc": "Sneak past an electric eel.", "flag": "eel_dodged", "hidden": true},

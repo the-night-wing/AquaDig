@@ -40,6 +40,18 @@
 		{"speaker": "Old Brine", "text": "That's the Lantern Grotto. Crystals sell well. Jellyfish down there sting worse than my ex-wife's poetry."},
 		{"speaker": "Luma", "text": "Buy the sonar from Brine before you go fumbling around in the dark. Please. For me. And for the dark."}
 	],
+	"valve": [
+		{"speaker": "Miso", "text": "There's a valve down there. Brass, older than Old Brine. I turned it and the whole seabed sighed."},
+		{"speaker": "Old Brine", "text": "Older than me is a bold claim. ...But yes. My grandad talked about a machine at the bottom. Said it hums when the tide's wrong."},
+		{"speaker": "Pip", "text": "If there's one valve there are more. Machines like symmetry. Three, I bet. Go find them, Dad!"},
+		{"speaker": "Luma", "text": "Turn them gently. Whatever's down there has been asleep a long time. Nobody likes being woken up by a kettle."}
+	],
+	"heart": [
+		{"speaker": "Miso", "text": "Inside the machine there was a pearl. A warm one. It beats, Luma. Slowly. Like it's dreaming."},
+		{"speaker": "Pip", "text": "Dad. DAD. That's the biggest discovery in the history of Shellhaven. Possibly cats. Possibly science."},
+		{"speaker": "Old Brine", "text": "Grandad was right. The sea has a heart. And you went and found it with a kettle and a round drill."},
+		{"speaker": "Luma", "text": "Put it on the shelf next to the salt. And then come here. I'm proud of you, you ridiculous, brave cat."}
+	],
 	"goal_complete": {
 		"lamp": [
 			{"speaker": "Pip", "text": "It's so bright! I can see my homework! ...Oh no, I can see my homework."},

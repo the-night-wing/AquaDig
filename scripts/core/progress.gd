@@ -22,6 +22,8 @@ var shells := 0
 ## Salvaged scrap metal (a building material for the roof, not sold).
 var scrap := 0
 var objectives_done: Array = []
+## Deep Quiet machine valves turned (indices into WorldModel.VALVES).
+var valves: Array = []
 ## One-time gadgets bought at the workshop.
 var gadgets := {"sonar": false, "lift_bag": false}
 var levels := {"drill": 1, "oxygen": 1, "cargo": 1}
@@ -285,6 +287,7 @@ func to_dict() -> Dictionary:
 		"shells": shells,
 		"scrap": scrap,
 		"objectives_done": objectives_done.duplicate(),
+		"valves": valves.duplicate(),
 		"gadgets": gadgets.duplicate(),
 		"levels": levels.duplicate(),
 		"stats": stats.duplicate(),
@@ -313,6 +316,9 @@ static func from_dict(d: Dictionary) -> Progress:
 	p.shells = maxi(0, int(d.get("shells", 0)))
 	p.scrap = maxi(0, int(d.get("scrap", 0)))
 	p.objectives_done = _arr(d, "objectives_done")
+	for v: Variant in _arr(d, "valves"):
+		if not p.valves.has(int(v)):
+			p.valves.append(int(v))
 	var gadgets_d: Variant = d.get("gadgets", {})
 	if gadgets_d is Dictionary:
 		for k: String in p.gadgets:

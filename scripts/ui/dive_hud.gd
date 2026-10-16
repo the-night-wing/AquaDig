@@ -163,7 +163,7 @@ func refresh(sim: DiveSim, delta: float) -> void:
 	_toast.text = sim.message if sim.message_time > 0.0 else ""
 	_toast.modulate.a = clampf(sim.message_time * 2.0, 0.0, 1.0)
 	_dock_button.visible = sim.at_surface() and sim.result == DiveSim.Result.NONE and _pause_menu == null
-	_sonar_button.visible = p.gadgets.get("sonar", false) and not sim.at_surface() and _pause_menu == null
+	_sonar_button.visible = p.gadgets.get("sonar", false) and not sim.at_surface() and _pause_menu == null and sim.result == DiveSim.Result.NONE
 	_sonar_button.text = "PING" if sim.sonar_cooldown <= 0.0 else "%d" % ceili(sim.sonar_cooldown)
 	_sonar_button.disabled = sim.sonar_cooldown > 0.0
 	_can_lift = sim.can_lift()

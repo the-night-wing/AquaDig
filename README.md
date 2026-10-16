@@ -19,7 +19,7 @@ Open the folder in Godot 4.7.2 and press Play (main scene `res://scenes/main.tsc
 godot --headless --path . -s res://tests/run_tests.gd
 ```
 
-208 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
+220 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
 frame-rate independence, crab cooldown, upgrades, family goals, offline fishing-net math (caps and
 clock rollback), save/backup recovery, the humor event chains, pufferfish and eel behavior, the wreck and scrap, the objectives, the daily board (date refresh, clock rollback, single claim), and achievements (unlock once, sync queue).
 
@@ -40,6 +40,7 @@ clock rollback), save/backup recovery, the humor event chains, pufferfish and ee
 | Polish (P6) | Procedural music loops for the harbor and the depths (toggle in Settings), floating "+18" pickup text, queued HUD notices, and a heartbeat below 15% oxygen. |
 | Lantern Grotto | Below 146 m it goes dark, with a headlight around the sub (canvas shader). Glowing lantern crystals are worth 120 shells. Lantern jellyfish drift and sting (8 s, with a cooldown). The Sonar Ping gadget (350 shells, Q or the PING button) reveals ore and creatures nearby. Comes with new objectives, achievements, story beats and jokes. |
 | Lift Bag | A 500-shell gadget: once per dive, below 20 m, press L or the LIFT button to float home and keep your cargo. This removes the long-return-trip tax on deep dives (spec §10). |
+| The Deep Quiet | An ancient machine at the bottom (about 268 m). Drill out three hidden pressure valves (226–252 m) and the sealed round door opens. Inside is the Heart of the Sea (1000 shells), with the story finale. |
 | Save | `user://save.json`, written to a temp file first and backed up. Mined tunnels persist, and a dive in progress resumes paused. |
 
 P7 prep is done: an app icon, boot splash, export presets (Android debug APK and Windows), a Play Games adapter skeleton, and release docs in `docs/`. Not yet: installing export templates, an on-device test, a signed AAB, and the real Play Games plugin. See [docs/ANDROID_RELEASE_CHECKLIST.md](docs/ANDROID_RELEASE_CHECKLIST.md).

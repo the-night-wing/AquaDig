@@ -202,6 +202,13 @@ func on_wreck_found() -> void:
 	queue_story("wreck", "The Old Ferry")
 
 
+func on_heart_found() -> void:
+	progress.set_flag("sea_heart")
+	progress.add_journal("sea_heart", "The Heart of the Sea", "At the very bottom: an old machine, three valves, one round door, and a warm, slowly beating pearl. The sea has a heart. Miso brought it home. It now lives on the kitchen shelf, next to the salt.")
+	queue_story("heart", "The Heart of the Sea")
+	save_game()
+
+
 func on_bell_found() -> void:
 	progress.add_journal("ferry_bell", "The Ferry Bell", "Brought up the ferry's brass bell. Pip rings it for dinner now. Every dinner. Loudly.")
 	queue_story("bell", "Ding")

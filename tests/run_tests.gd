@@ -19,6 +19,7 @@ func _init() -> void:
 		"test_eel_zap_needs_line_of_sight", "test_eel_cooldown_and_pass", "test_objectives_once",
 		"test_dailies_date_and_claims", "test_dailies_clock_rollback", "test_achievements_state_and_sync",
 		"test_grotto_world", "test_jelly_sting_cooldown", "test_sonar_gadget", "test_lift_bag",
+		"test_deep_quiet_machine",
 	]:
 		_current = t
 		call(t)
@@ -567,3 +568,37 @@ func test_lift_bag() -> void:
 	check(not at_surface.lift(), "no lift from the surface")
 	check(sim.lift() and sim.result == DiveSim.Result.LIFTED, "lift ends the dive as lifted")
 	check(not sim.lift(), "once per dive")
+
+
+func test_deep_quiet_machine() -> void:
+	var w := WorldModel.new()
+	for d: Vector2i in WorldModel.MACHINE_DOOR:
+		check(w.get_tile(d.x, d.y) == WorldModel.Mat.DOOR, "door sealed at start")
+	check(w.get_tile(WorldModel.MACHINE_HEART.x, WorldModel.MACHINE_HEART.y) == WorldModel.Mat.WATER, "heart chamber open inside")
+	var p := Progress.new()
+	p.levels.drill = Progress.MAX_LEVEL
+	var sim := _sim(w, p)
+	# Ancient walls and the door can't be drilled.
+	var door: Vector2i = WorldModel.MACHINE_DOOR[0]
+	sim.pos = door + Vector2i(0, -1)
+	w.set_tile(sim.pos.x, sim.pos.y, WorldModel.Mat.WATER)
+	_run(sim, "down", 3.0)
+	check(sim.pos == door + Vector2i(0, -1) and w.get_tile(door.x, door.y) == WorldModel.Mat.DOOR, "door holds until valves turn")
+	# Turn the valves (drilling them from their open top side).
+	for i in WorldModel.VALVES.size():
+		var v: Vector2i = WorldModel.VALVES[i]
+		sim.pos = v + Vector2i(0, -1)
+		w.set_tile(sim.pos.x, sim.pos.y, WorldModel.Mat.WATER)
+		_run(sim, "down", 2.0)
+		check(p.valves.size() == i + 1, "valve %d turned" % (i + 1))
+	check(w.get_tile(door.x, door.y) == WorldModel.Mat.WATER, "third valve opens the door")
+	sim.pos = WorldModel.MACHINE_HEART + Vector2i(-1, 0)
+	var before := p.shells
+	_run(sim, "right", 0.2)
+	check(p.shells == before + DiveSim.HEART_VALUE and p.artifacts.has(DiveSim.HEART_ID), "heart found once")
+	_run(sim, "left", 0.2)
+	_run(sim, "right", 0.2)
+	check(p.shells == before + DiveSim.HEART_VALUE, "heart not paid twice")
+	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(r.valves.size() == 3 and r.valves.has(0), "valves persist as ints")
+	check(Objectives.handle(r, "valve", {"count": 3, "total": 3}).size() >= 1, "valve objectives pay")

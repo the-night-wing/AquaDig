@@ -20,6 +20,8 @@ const TREASURE_ID := "sunken_cache"
 const ARTIFACT_ID := "brass_compass"
 const BELL_ID := "ferry_bell"
 const BELL_VALUE := 80
+const HEART_ID := "sea_heart"
+const HEART_VALUE := 1000
 
 const PUFFER_TRIGGER := 2
 const PUFFER_INFLATE_TIME := 0.5
@@ -187,6 +189,14 @@ func update(dt: float, direction: String) -> void:
 		dig_target = Vector2i(-1, -1)
 		_blocked("Solid bedrock. Even the round drill just bounces. Find a way around.")
 		return
+	if m == WorldModel.Mat.ANCIENT:
+		dig_target = Vector2i(-1, -1)
+		_blocked("Ancient plating. Not a scratch. Something inside is humming, very quietly.")
+		return
+	if m == WorldModel.Mat.DOOR:
+		dig_target = Vector2i(-1, -1)
+		_blocked("A sealed round door. Three valve symbols, %d lit. The rest must be out there in the Deep Quiet." % progress.valves.size())
+		return
 	if WorldModel.COLLECTIBLE.has(m) and cargo.size() >= progress.cargo_max():
 		dig_target = Vector2i(-1, -1)
 		_blocked("Cargo full. Head home and sell your haul.")
@@ -209,6 +219,17 @@ func _break_tile(target: Vector2i, m: int) -> void:
 		var curio := Humor.random_curio(progress, rng, _cargo_curio_ids())
 		item = {"kind": "curio", "id": curio.id, "name": curio.name, "value": int(curio.value), "text": curio.get("text", "")}
 		say("Found: %s! %s" % [curio.name, curio.get("text", "")], 4.5)
+	elif m == WorldModel.Mat.VALVE:
+		var vi := WorldModel.VALVES.find(target)
+		if vi >= 0 and not progress.valves.has(vi):
+			progress.valves.append(vi)
+		events.append({"type": "valve", "count": progress.valves.size()})
+		if progress.valves.size() >= WorldModel.VALVES.size():
+			world.open_machine_door()
+			events.append({"type": "door_open"})
+			say("All three valves turned. Far below, something enormous goes CLUNK. A door is open.", 5.0)
+		else:
+			say("The valve turns with a deep groan. %d of 3. The whole seabed shivered." % progress.valves.size(), 4.0)
 	elif m == WorldModel.Mat.SCRAP:
 		item = {"kind": "scrap", "value": 0}
 		say("Scrap metal! Old Brine says it's 'roof-grade'. Old Brine says that about everything.", 3.0)
@@ -260,6 +281,15 @@ func _check_treasure() -> void:
 		progress.stats.earned_dive += BELL_VALUE
 		events.append({"type": "bell", "amount": BELL_VALUE})
 		say("The ferry's brass bell! %d shells banked. It still rings. Mostly in B flat." % BELL_VALUE, 4.5)
+	if pos == WorldModel.MACHINE_HEART and not progress.treasures.has(HEART_ID):
+		progress.treasures.append(HEART_ID)
+		for list: Array in [progress.artifacts, progress.discoveries]:
+			if not list.has(HEART_ID):
+				list.append(HEART_ID)
+		progress.shells += HEART_VALUE
+		progress.stats.earned_dive += HEART_VALUE
+		events.append({"type": "heart", "amount": HEART_VALUE})
+		say("The Heart of the Sea. It's warm. It's beating, slowly. %d shells' worth of 'what on earth'." % HEART_VALUE, 6.0)
 	if treasure_collected() or pos != WorldModel.TREASURE:
 		return
 	progress.treasures.append(TREASURE_ID)

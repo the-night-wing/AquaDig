@@ -38,6 +38,22 @@ func _draw() -> void:
 				draw_circle(c, TS * (0.75 + 0.1 * pulse), Color(0.55, 0.45, 1.0, 0.10 + 0.08 * pulse))
 				draw_circle(c, TS * 0.42, Color(0.7, 0.6, 1.0, 0.16 + 0.1 * pulse))
 				_crystal(c)
+			elif m == WorldModel.Mat.ANCIENT:
+				if (x * 7 + y * 3) % 4 == 0:
+					var glow2 := 0.35 + 0.25 * sin(_t * 0.8 + x + y)
+					draw_line(c + Vector2(-10, -6), c + Vector2(0, 4), Color(0.4, 0.95, 1.0, glow2), 2.0)
+					draw_line(c + Vector2(0, 4), c + Vector2(10, -6), Color(0.4, 0.95, 1.0, glow2), 2.0)
+					draw_circle(c + Vector2(0, -8), 2.0, Color(0.4, 0.95, 1.0, glow2))
+			elif m == WorldModel.Mat.DOOR:
+				var lit := sim.progress.valves.size()
+				for k in 3:
+					var sp := c + Vector2((k - 1) * 9.0, -9.0)
+					var on := k < lit
+					draw_circle(sp, 3.5, Color(1.0, 0.75, 0.3, 0.95) if on else Color(0.3, 0.45, 0.5, 0.8))
+					if on:
+						draw_circle(sp, 7.0, Color(1.0, 0.75, 0.3, 0.2))
+			elif m == WorldModel.Mat.VALVE:
+				draw_circle(c, TS * 0.6, Color(1.0, 0.7, 0.3, 0.08 + 0.05 * sin(_t * 2.0)))
 			elif m != WorldModel.Mat.WATER and m != WorldModel.Mat.BEDROCK and world.get_tile(x, y - 1) == WorldModel.Mat.WATER:
 				var h := fmod(float(x * 73 + y * 37) * 0.618, 1.0)
 				if h > 0.62:
@@ -51,6 +67,14 @@ func _draw() -> void:
 			var p := Vector2(float(c.fx), float(c.fy)) * TS + Vector2(TS, TS) * 0.5
 			if view_rect.grow(TS * 3).has_point(p):
 				_jelly(p, float(c.phase), float(c.cooldown) > 0.0)
+	if not sim.progress.treasures.has(DiveSim.HEART_ID):
+		var hp := Vector2(WorldModel.MACHINE_HEART) * TS + Vector2(TS, TS) * 0.5
+		if view_rect.grow(TS * 4).has_point(hp):
+			var beat := pow(maxf(0.0, sin(_t * 2.4)), 6.0)
+			draw_circle(hp, 46.0 + beat * 10.0, Color(1.0, 0.35, 0.5, 0.08 + beat * 0.08))
+			draw_circle(hp, 26.0, Color(1.0, 0.45, 0.6, 0.18 + beat * 0.1))
+			draw_circle(hp, 13.0 + beat * 2.0, Color("ff7aa2"))
+			draw_circle(hp + Vector2(-4, -4), 4.0, Color(1, 1, 1, 0.7))
 	if sim.sonar_time > 0.0:
 		_sonar()
 

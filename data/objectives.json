@@ -14,5 +14,8 @@
 	{"id": "DEEP_100", "title": "Pressure? What Pressure?", "desc": "Reach 100 m.", "event": "depth", "min_depth": 100, "reward": 60},
 	{"id": "SONAR", "title": "Ping!", "desc": "Buy the Sonar Ping and use it on a dive.", "event": "sonar_ping", "reward": 20},
 	{"id": "INTO_DARK", "title": "Into the Dark", "desc": "Reach the Lantern Grotto (146 m).", "event": "depth", "min_depth": 146, "reward": 60},
-	{"id": "FIRST_CRYSTAL", "title": "Hums Faintly", "desc": "Mine a lantern crystal.", "event": "crystal", "reward": 40}
+	{"id": "FIRST_CRYSTAL", "title": "Hums Faintly", "desc": "Mine a lantern crystal.", "event": "crystal", "reward": 40},
+	{"id": "VALVE_1", "title": "Something Down There", "desc": "Turn an ancient pressure valve in the Deep Quiet (below 220 m).", "event": "valve", "reward": 60},
+	{"id": "VALVE_3", "title": "Three Turns", "desc": "Turn all three valves to open the machine.", "event": "valve", "min": 3, "reward": 150},
+	{"id": "HEART", "title": "The Heart of the Sea", "desc": "Find what the machine was guarding.", "event": "heart", "reward": 200}
 ]

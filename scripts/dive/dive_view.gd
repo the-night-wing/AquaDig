@@ -263,6 +263,20 @@ func _handle_events() -> void:
 				Sfx.play("curio", 0.8)
 				Game.on_wreck_found()
 				done.append_array(Game.game_event("wreck_found"))
+			"valve":
+				_shake = 1.4
+				Sfx.play("hit", 0.5)
+				if int(e.count) == 1:
+					Game.queue_story("valve", "Something Down There")
+				done.append_array(Game.game_event("valve", {"count": int(e.count), "total": int(e.count)}))
+			"door_open":
+				_shake = 2.0
+				Sfx.play("rescue", 0.6)
+			"heart":
+				Sfx.play("treasure", 0.7)
+				_shake = 0.8
+				Game.on_heart_found()
+				done.append_array(Game.game_event("heart"))
 			"bell":
 				Sfx.play("treasure", 0.9)
 				_shake = 0.3
