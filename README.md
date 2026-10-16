@@ -19,7 +19,7 @@ Open the folder in Godot 4.7.2 and press Play (main scene `res://scenes/main.tsc
 godot --headless --path . -s res://tests/run_tests.gd
 ```
 
-190 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
+203 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
 frame-rate independence, crab cooldown, upgrades, family goals, offline fishing-net math (caps and
 clock rollback), save/backup recovery, the humor event chains, pufferfish and eel behavior, the wreck and scrap, the objectives, the daily board (date refresh, clock rollback, single claim), and achievements (unlock once, sync queue).
 
@@ -38,6 +38,7 @@ clock rollback), save/backup recovery, the humor event chains, pufferfish and ee
 | Harbor Board (P6) | Three optional tasks per local calendar date with small rewards. No streaks; an earlier date (clock set back) never re-rolls the board; each task pays once. |
 | Trophies (P6) | 22 local achievements derived from game state, unlocking once and queued in `pending_sync` for a future Play Games adapter (`scripts/platform/platform_achievements.gd`, IDs in `data/play_achievement_ids.json`). |
 | Polish (P6) | Procedural music loops for the harbor and the depths (toggle in Settings), floating "+18" pickup text, queued HUD notices, and a heartbeat below 15% oxygen. |
+| Lantern Grotto | Below 146 m it goes dark, with a headlight around the sub (canvas shader). Glowing lantern crystals are worth 120 shells. Lantern jellyfish drift and sting (8 s, with a cooldown). The Sonar Ping gadget (350 shells, Q or the PING button) reveals ore and creatures nearby. Comes with new objectives, achievements, story beats and jokes. |
 | Save | `user://save.json`, written to a temp file first and backed up. Mined tunnels persist, and a dive in progress resumes paused. |
 
 P7 prep is done: an app icon, boot splash, export presets (Android debug APK and Windows), a Play Games adapter skeleton, and release docs in `docs/`. Not yet: installing export templates, an on-device test, a signed AAB, and the real Play Games plugin. See [docs/ANDROID_RELEASE_CHECKLIST.md](docs/ANDROID_RELEASE_CHECKLIST.md).

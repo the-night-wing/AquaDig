@@ -18,6 +18,7 @@ func _init() -> void:
 		"test_wreck_and_scrap", "test_roof_needs_scrap", "test_puffer_blocks_then_calms",
 		"test_eel_zap_needs_line_of_sight", "test_eel_cooldown_and_pass", "test_objectives_once",
 		"test_dailies_date_and_claims", "test_dailies_clock_rollback", "test_achievements_state_and_sync",
+		"test_grotto_world", "test_jelly_sting_cooldown", "test_sonar_gadget",
 	]:
 		_current = t
 		call(t)
@@ -503,3 +504,53 @@ class FakePlatform extends PlatformAchievements:
 	func unlock(_key: String) -> bool:
 		calls += 1
 		return true
+
+
+func test_grotto_world() -> void:
+	var w := WorldModel.new()
+	var crystals := 0
+	var shallow_crystals := 0
+	for y in WorldModel.HEIGHT:
+		for x in WorldModel.WIDTH:
+			if w.get_tile(x, y) == WorldModel.Mat.CRYSTAL:
+				crystals += 1
+				if y < WorldModel.GROTTO_ROW:
+					shallow_crystals += 1
+	check(crystals >= 15 and shallow_crystals == 0, "crystals only in the grotto (%d)" % crystals)
+	check(w.jelly_spawns.size() >= 5, "jellyfish placed (%d)" % w.jelly_spawns.size())
+	var ok := true
+	for j: Dictionary in w.jelly_spawns:
+		for y in range(int(j.y0), int(j.y1) + 1):
+			ok = ok and w.get_tile(int(j.x), y) == WorldModel.Mat.WATER
+	check(ok, "jellies only drift through open water")
+	var w2 := WorldModel.new()
+	w2.set_tile(10, 100, WorldModel.Mat.WATER)
+	check(str(w.jelly_spawns) == str(WorldModel.new().jelly_spawns), "jelly homes deterministic")
+
+
+func test_jelly_sting_cooldown() -> void:
+	var sim := _sim()
+	var c := _creature(sim, "jelly")
+	c.y0 = c.y
+	c.y1 = c.y
+	sim.pos = Vector2i(int(c.x), int(c.y))
+	var before := sim.oxygen
+	_run(sim, "", 1.0)
+	check(absf(sim.oxygen - (before - 1.0 - DiveSim.JELLY_DAMAGE)) < 0.1, "one sting per cooldown (%.1f)" % sim.oxygen)
+	_run(sim, "", 1.2)
+	check(sim.oxygen < before - 2.0 * DiveSim.JELLY_DAMAGE, "stings again after cooldown")
+
+
+func test_sonar_gadget() -> void:
+	var p := Progress.new()
+	var sim := _sim(null, p)
+	check(not sim.ping(), "no sonar without the gadget")
+	check(not p.buy_gadget("sonar"), "can't buy without shells")
+	p.shells = 400
+	check(p.buy_gadget("sonar") and p.shells == 50, "sonar costs 350")
+	check(not p.buy_gadget("sonar"), "bought only once")
+	check(sim.ping() and not sim.ping(), "ping then cooldown")
+	_run(sim, "", DiveSim.SONAR_COOLDOWN + 0.1)
+	check(sim.ping(), "ping again after cooldown")
+	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(r.gadgets.sonar, "gadget persists")

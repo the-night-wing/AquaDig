@@ -191,6 +191,24 @@
 			]
 		},
 		{
+			"id": "nightlight",
+			"min_dives": 6,
+			"lines": [
+				{"speaker": "Pip", "text": "I used a crystal as a nightlight. Now the hamsters glow a little."},
+				{"speaker": "Luma", "text": "They're FINE. The vet said 'interesting' four times, but they're fine."}
+			],
+			"requires_flag": "hamsters"
+		},
+		{
+			"id": "dark_selfie",
+			"min_dives": 8,
+			"lines": [
+				{"speaker": "Nori", "text": "Saw your photo from the grotto. It's completely black."},
+				{"speaker": "Miso", "text": "That's me. In the dark. Being brave."},
+				{"speaker": "Nori", "text": "I'm framing it. I'm calling it 'Dad, Probably'."}
+			]
+		},
+		{
 			"id": "hamster_update",
 			"requires_flag": "hamsters",
 			"lines": [
@@ -228,6 +246,8 @@
 		{"speaker": "Old Brine", "text": "Eels spark before they zap. Sparks means hide behind rock. Rock means safe. Me means smart."},
 		{"speaker": "Pip", "text": "Pufferfish only puff up when they're scared. So be less scary, Dad. Smile with fewer teeth."},
 		{"speaker": "Nori", "text": "I tried to hug a pufferfish once. We don't talk anymore. Neither of us can."},
+		{"speaker": "Pip", "text": "If you see a glowing jellyfish, ask it how it does that. For science. From a safe distance. For science."},
+		{"speaker": "Old Brine", "text": "Sonar tip: ping, look, THEN drill. Not drill, drill, panic, ping. I've seen your logs."},
 		{"speaker": "Luma", "text": "The hamsters are fine. Do not ask how many there are now.", "requires_flag": "hamsters"},
 		{"speaker": "Luma", "text": "Testing the pager. Beep. Did it beep? I'm saying beep out loud. Beep.", "requires_flag": "pager"}
 	],

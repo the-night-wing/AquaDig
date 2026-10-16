@@ -34,6 +34,12 @@
 		{"speaker": "Pip", "text": "(rings it eleven times)"},
 		{"speaker": "Luma", "text": "The hamsters are now awake. All of them. Thank you, sweetheart."}
 	],
+	"grotto": [
+		{"speaker": "Miso", "text": "I went so deep the sea turned off. Then the rocks turned ON. They glow, Pip. The rocks glow."},
+		{"speaker": "Pip", "text": "Bioluminescence! Did you bring me a sample? Did you lick it? Don't lick it. Did you?"},
+		{"speaker": "Old Brine", "text": "That's the Lantern Grotto. Crystals sell well. Jellyfish down there sting worse than my ex-wife's poetry."},
+		{"speaker": "Luma", "text": "Buy the sonar from Brine before you go fumbling around in the dark. Please. For me. And for the dark."}
+	],
 	"goal_complete": {
 		"lamp": [
 			{"speaker": "Pip", "text": "It's so bright! I can see my homework! ...Oh no, I can see my homework."},

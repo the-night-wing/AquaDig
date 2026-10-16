@@ -13,7 +13,7 @@ const SEABED := 6
 const SURFACE_Y := 4
 const START := Vector2i(16, 4)
 
-enum Mat { WATER, SAND, ROCK, COPPER, GOLD, BEDROCK, CURIO, WRECK, SCRAP }
+enum Mat { WATER, SAND, ROCK, COPPER, GOLD, BEDROCK, CURIO, WRECK, SCRAP, CRYSTAL }
 
 const INFO := {
 	Mat.WATER: {"name": "Open water", "time": 0.0, "value": 0},
@@ -25,10 +25,15 @@ const INFO := {
 	Mat.CURIO: {"name": "Curious object", "time": 0.5, "value": 0},
 	Mat.WRECK: {"name": "Old hull plank", "time": 0.45, "value": 0},
 	Mat.SCRAP: {"name": "Scrap metal", "time": 0.7, "value": 0},
+	Mat.CRYSTAL: {"name": "Lantern crystal", "time": 1.4, "value": 120},
 }
 
 ## Materials that become a cargo item when drilled (and so need free cargo space).
-const COLLECTIBLE := [Mat.COPPER, Mat.GOLD, Mat.CURIO, Mat.SCRAP]
+const COLLECTIBLE := [Mat.COPPER, Mat.GOLD, Mat.CURIO, Mat.SCRAP, Mat.CRYSTAL]
+
+## The Lantern Grotto: dark caves below this row (darkness fades in over a few rows).
+const GROTTO_ROW := 78
+const JELLY_COUNT := 9
 
 ## The sunken ferry in the Old Shipping Lanes: hull rect, open interior, and its bell.
 const WRECK_RECT := Rect2i(3, 42, 12, 6)
@@ -61,6 +66,7 @@ var tiles := PackedByteArray()
 var variation := PackedByteArray()
 ## index -> material for every tile changed since generation (persisted).
 var modified: Dictionary = {}
+var jelly_spawns: Array = []
 
 var _state := 0
 
@@ -118,6 +124,8 @@ func _add_extras() -> void:
 				tiles[i] = Mat.CURIO
 			elif m == Mat.ROCK and y >= 60 and rng.randf() < 0.05:
 				tiles[i] = Mat.GOLD
+			elif m == Mat.ROCK and y >= GROTTO_ROW + 2 and rng.randf() < 0.025:
+				tiles[i] = Mat.CRYSTAL
 			elif m == Mat.ROCK and y >= 36 and y < 110 and rng.randf() < 0.02:
 				tiles[i] = Mat.SCRAP
 	tiles[idx(STARTER_CURIO.x, STARTER_CURIO.y)] = Mat.CURIO
@@ -126,6 +134,7 @@ func _add_extras() -> void:
 	for e: Dictionary in EEL_TUNNELS:
 		_carve_row(e.row, e.x0, e.x1)
 	_build_wreck()
+	_place_jellies()
 
 
 ## Open a horizontal run of water with rock above/below so the space reads as a pocket.
@@ -161,7 +170,38 @@ func creature_spawns() -> Array:
 		out.append({"type": "puffer", "x": (p.x0 + p.x1) / 2, "y": p.row, "x0": p.x0, "x1": p.x1})
 	for e: Dictionary in EEL_TUNNELS:
 		out.append({"type": "eel", "x": (e.x0 + e.x1) / 2, "y": e.row, "x0": e.x0, "x1": e.x1})
+	for j: Dictionary in jelly_spawns:
+		out.append(j.duplicate())
 	return out
+
+
+## Lantern jellyfish homes: natural grotto caves with vertical room to bob in.
+## Computed once from the generated layout so digging never moves them.
+func _place_jellies() -> void:
+	jelly_spawns.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed * 31 + 5
+	var candidates: Array = []
+	for y in range(GROTTO_ROW + 3, HEIGHT - 4):
+		for x in range(2, WIDTH - 2):
+			if tiles[idx(x, y)] == Mat.WATER and tiles[idx(x, y - 1)] == Mat.WATER and tiles[idx(x, y + 1)] == Mat.WATER:
+				candidates.append(Vector2i(x, y))
+	while jelly_spawns.size() < JELLY_COUNT and not candidates.is_empty():
+		var c: Vector2i = candidates.pop_at(rng.randi_range(0, candidates.size() - 1))
+		var crowded := false
+		for j: Dictionary in jelly_spawns:
+			if absi(int(j.x) - c.x) + absi(int(j.y) - c.y) < 8:
+				crowded = true
+				break
+		if crowded:
+			continue
+		var y0 := c.y
+		var y1 := c.y
+		while y0 > c.y - 3 and tiles[idx(c.x, y0 - 1)] == Mat.WATER:
+			y0 -= 1
+		while y1 < c.y + 3 and tiles[idx(c.x, y1 + 1)] == Mat.WATER:
+			y1 += 1
+		jelly_spawns.append({"type": "jelly", "x": c.x, "y": c.y, "y0": y0, "y1": y1})
 
 
 ## True when no solid tile lies strictly between a and b (Bresenham).

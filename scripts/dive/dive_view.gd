@@ -26,6 +26,8 @@ var _drill_tick := 0.0
 var _ending := false
 var _depth_reported := 0
 var _heart := 0.0
+var _dark: ColorRect
+var _glow: Node2D
 
 
 func _ready() -> void:
@@ -59,9 +61,28 @@ func _ready() -> void:
 	_camera.position = _camera_target()
 	_camera.reset_smoothing()
 
+	var dark_layer := CanvasLayer.new()
+	dark_layer.layer = 5
+	add_child(dark_layer)
+	_dark = ColorRect.new()
+	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/dive/darkness.gdshader")
+	_dark.material = mat
+	dark_layer.add_child(_dark)
+	var glow_layer := CanvasLayer.new()
+	glow_layer.layer = 6
+	glow_layer.follow_viewport_enabled = true
+	add_child(glow_layer)
+	_glow = preload("res://scripts/dive/glow_view.gd").new()
+	_glow.sim = sim
+	glow_layer.add_child(_glow)
+
 	hud = preload("res://scripts/ui/dive_hud.gd").new()
 	add_child(hud)
 	hud.dock_pressed.connect(_dock)
+	hud.sonar_pressed.connect(_ping)
 	hud.pause_toggled.connect(func(on: bool) -> void:
 		_paused = on
 		if on:
@@ -117,6 +138,8 @@ func _process(delta: float) -> void:
 	# Polled (not _input) so touch buttons and injected actions behave the same as keys.
 	if Input.is_action_just_pressed("pause") and not _ending:
 		hud.set_paused(not hud.is_paused())
+	elif Input.is_action_just_pressed("sonar") and not _paused:
+		_ping()
 	elif Input.is_action_just_pressed("dock") and not _paused and sim.at_surface():
 		_dock()
 	if not _paused and not _ending:
@@ -153,7 +176,33 @@ func _process(delta: float) -> void:
 	_camera.offset = Vector2(randf_range(-amp, amp), randf_range(-amp, amp))
 	var depth_t := clampf(float(sim.pos.y - WorldModel.SEABED) / 100.0, 0.0, 1.0)
 	_tint.color = Color(1, 1, 1).lerp(Color(0.62, 0.68, 0.85), depth_t)
+	_update_darkness(view)
 	hud.refresh(sim, delta)
+
+
+## Grotto darkness: fades in below GROTTO_ROW; the sub's headlight cuts a hole,
+## and a sonar ping briefly lifts it.
+func _update_darkness(view: Rect2) -> void:
+	var row := _sub.position.y / TS
+	var dark := clampf((row - WorldModel.GROTTO_ROW) / 6.0, 0.0, 1.0) * 0.92
+	var mat := _dark.material as ShaderMaterial
+	var screen := get_viewport().get_canvas_transform() * _sub.position
+	mat.set_shader_parameter("rect_size", _dark.size)
+	mat.set_shader_parameter("light_pos", screen)
+	mat.set_shader_parameter("radius", TS * 3.4 * _camera.zoom.x)
+	mat.set_shader_parameter("strength", dark)
+	mat.set_shader_parameter("flash", clampf(sim.sonar_time / DiveSim.SONAR_TIME, 0.0, 1.0) * 0.55)
+	_dark.visible = dark > 0.01
+	_glow.view_rect = view
+	_glow.darkness = dark
+
+
+func _ping() -> void:
+	if sim.ping():
+		_glow.ping_at(_sub.position)
+		Sfx.play("radio", 0.6)
+	elif not Game.progress.gadgets.get("sonar", false):
+		sim.say("No sonar yet. Old Brine sells one in the Workshop.", 2.5)
 
 
 func _camera_target() -> Vector2:
@@ -191,7 +240,7 @@ func _handle_events() -> void:
 					Sfx.play("break_hard", 1.4)
 				else:
 					Sfx.play("pickup", 1.0 if item.kind == "copper" else 1.25)
-					done.append_array(Game.game_event("ore"))
+					done.append_array(Game.game_event("crystal" if item.kind == "crystal" else "ore"))
 			"blocked":
 				Sfx.play("bump")
 			"crab_hit", "creature_hit":
@@ -205,6 +254,8 @@ func _handle_events() -> void:
 				done.append_array(Game.game_event("puffer_inflate"))
 			"eel_passed":
 				done.append_array(Game.game_event("eel_passed"))
+			"sonar":
+				done.append_array(Game.game_event("sonar_ping"))
 			"wreck_found":
 				Sfx.play("curio", 0.8)
 				Game.on_wreck_found()
@@ -232,6 +283,8 @@ func _handle_events() -> void:
 	if sim.max_depth > _depth_reported:
 		_depth_reported = sim.max_depth
 		done.append_array(Game.game_event("depth", {"depth": sim.max_depth}))
+		if sim.max_depth >= WorldModel.depth_m(WorldModel.GROTTO_ROW):
+			Game.queue_story("grotto", "The Lantern Grotto")
 	for n: Dictionary in done:
 		hud.show_radio(n, true)
 	if not done.is_empty():

@@ -15,16 +15,19 @@ const NET_MAX_OFFLINE := 4 * 3600
 const NET_UPGRADE_COST := {"capacity": 120, "efficiency": 200}
 ## Dock visits with a goal READY before the cosmetic "delayed" dialogue may play.
 const DELAY_VISITS := 3
+const GADGET_COST := {"sonar": 350}
 
 var world_seed := 7241
 var shells := 0
 ## Salvaged scrap metal (a building material for the roof, not sold).
 var scrap := 0
 var objectives_done: Array = []
+## One-time gadgets bought at the workshop.
+var gadgets := {"sonar": false}
 var levels := {"drill": 1, "oxygen": 1, "cargo": 1}
 var stats := {
 	"dives": 0, "safe_returns": 0, "rescues": 0, "deepest_m": 0,
-	"ore_mined": 0, "copper_mined": 0, "gold_mined": 0, "tiles_broken": 0, "crab_hits": 0, "upgrades": 0,
+	"ore_mined": 0, "copper_mined": 0, "gold_mined": 0, "crystal_mined": 0, "tiles_broken": 0, "crab_hits": 0, "upgrades": 0,
 	"earned_dive": 0, "earned_net": 0, "earned_events": 0, "earned_objectives": 0, "scrap_total": 0, "spent_family": 0, "spent_gear": 0,
 }
 var treasures: Array = []
@@ -78,6 +81,17 @@ func buy_upgrade(key: String) -> bool:
 	stats.spent_gear += cost
 	levels[key] += 1
 	stats.upgrades += 1
+	return true
+
+
+func buy_gadget(key: String) -> bool:
+	if not gadgets.has(key) or gadgets[key] or shells < int(GADGET_COST.get(key, 0)):
+		return false
+	var cost := int(GADGET_COST[key])
+	shells -= cost
+	stats.spent_gear += cost
+	stats.upgrades += 1
+	gadgets[key] = true
 	return true
 
 
@@ -271,6 +285,7 @@ func to_dict() -> Dictionary:
 		"shells": shells,
 		"scrap": scrap,
 		"objectives_done": objectives_done.duplicate(),
+		"gadgets": gadgets.duplicate(),
 		"levels": levels.duplicate(),
 		"stats": stats.duplicate(),
 		"treasures": treasures.duplicate(),
@@ -298,6 +313,10 @@ static func from_dict(d: Dictionary) -> Progress:
 	p.shells = maxi(0, int(d.get("shells", 0)))
 	p.scrap = maxi(0, int(d.get("scrap", 0)))
 	p.objectives_done = _arr(d, "objectives_done")
+	var gadgets_d: Variant = d.get("gadgets", {})
+	if gadgets_d is Dictionary:
+		for k: String in p.gadgets:
+			p.gadgets[k] = bool(gadgets_d.get(k, false))
 	_merge_ints(p.levels, d.get("levels", {}))
 	for k: String in p.levels:
 		p.levels[k] = clampi(p.levels[k], 1, MAX_LEVEL)

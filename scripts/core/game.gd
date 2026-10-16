@@ -259,7 +259,7 @@ func _cargo_summary(cargo: Array) -> String:
 		counts[key] = int(counts.get(key, 0)) + 1
 	var parts: PackedStringArray = []
 	for key: String in order:
-		parts.append("%d %s" % [counts[key], key] if counts[key] > 1 or key in ["copper", "gold"] else key)
+		parts.append("%d %s" % [counts[key], key] if counts[key] > 1 or key in ["copper", "gold", "crystal"] else key)
 	return ", ".join(parts)
 
 
@@ -271,6 +271,7 @@ func _setup_input() -> void:
 		"move_down": [KEY_S, KEY_DOWN],
 		"pause": [KEY_ESCAPE, KEY_P],
 		"dock": [KEY_E, KEY_ENTER],
+		"sonar": [KEY_Q, KEY_F],
 	}
 	for action: String in binds:
 		if not InputMap.has_action(action):
@@ -279,7 +280,7 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
-	var pads := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "move_up": JOY_BUTTON_DPAD_UP, "move_down": JOY_BUTTON_DPAD_DOWN, "pause": JOY_BUTTON_START, "dock": JOY_BUTTON_A}
+	var pads := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "move_up": JOY_BUTTON_DPAD_UP, "move_down": JOY_BUTTON_DPAD_DOWN, "pause": JOY_BUTTON_START, "dock": JOY_BUTTON_A, "sonar": JOY_BUTTON_Y}
 	for action: String in pads:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = pads[action]

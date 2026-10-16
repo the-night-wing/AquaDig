@@ -26,7 +26,7 @@ func _draw() -> void:
 			continue
 		if c.type == "puffer":
 			_draw_puffer(c, p)
-		else:
+		elif c.type == "eel":
 			_draw_eel(c, p)
 	_draw_cracks()
 

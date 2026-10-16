@@ -5,6 +5,7 @@ extends CanvasLayer
 signal dock_pressed
 signal pause_toggled(paused: bool)
 signal rescue_requested
+signal sonar_pressed
 
 var root: Control
 var _oxygen_bar: ProgressBar
@@ -17,6 +18,7 @@ var _radio_panel: PanelContainer
 var _radio_speaker: Label
 var _radio_text: Label
 var _dock_button: Button
+var _sonar_button: Button
 var _pause_menu: Control
 var _radio_time := 0.0
 var _fill_style: StyleBoxFlat
@@ -111,6 +113,16 @@ func _ready() -> void:
 	_dock_button.offset_bottom = -82
 	root.add_child(_dock_button)
 
+	_sonar_button = UiKit.secondary(UiKit.button("PING", func() -> void: sonar_pressed.emit(), 56))
+	_sonar_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_sonar_button.offset_left = -240
+	_sonar_button.offset_right = -136
+	_sonar_button.offset_top = -210
+	_sonar_button.offset_bottom = -150
+	_sonar_button.add_theme_color_override("font_color", Color("8ff0dc"))
+	_sonar_button.visible = false
+	root.add_child(_sonar_button)
+
 	var pad := preload("res://scripts/ui/touch_pad.gd").new()
 	add_child(pad)
 
@@ -138,6 +150,9 @@ func refresh(sim: DiveSim, delta: float) -> void:
 	_toast.text = sim.message if sim.message_time > 0.0 else ""
 	_toast.modulate.a = clampf(sim.message_time * 2.0, 0.0, 1.0)
 	_dock_button.visible = sim.at_surface() and sim.result == DiveSim.Result.NONE and _pause_menu == null
+	_sonar_button.visible = p.gadgets.get("sonar", false) and not sim.at_surface() and _pause_menu == null
+	_sonar_button.text = "PING" if sim.sonar_cooldown <= 0.0 else "%d" % ceili(sim.sonar_cooldown)
+	_sonar_button.disabled = sim.sonar_cooldown > 0.0
 	_dock_button.text = "Dock & sell (%d)" % sim.cargo_value() if not sim.cargo.is_empty() else "Dock at home"
 	if _radio_time > 0.0:
 		_radio_time -= delta

@@ -30,6 +30,10 @@ const EEL_CHARGE := 1.2
 const EEL_ZAP := 0.35
 const EEL_RANGE := 3.2
 const EEL_DAMAGE := 12.0
+const JELLY_DAMAGE := 8.0
+const SONAR_COOLDOWN := 8.0
+const SONAR_TIME := 3.0
+const SONAR_RADIUS := 8.0
 
 var world: WorldModel
 var progress: Progress
@@ -50,6 +54,9 @@ var creatures: Array = []
 ## Oxygen ratio at the moment of the last surfacing (before the refill).
 var surface_oxygen_ratio := 1.0
 var wreck_found := false
+var sonar_cooldown := 0.0
+## Seconds the last sonar ping keeps revealing things (0 = not active).
+var sonar_time := 0.0
 var left_surface := false
 var max_depth := 0
 var elapsed := 0.0
@@ -69,7 +76,8 @@ func _init(world_model: WorldModel, prog: Progress) -> void:
 	for s: Dictionary in world.creature_spawns():
 		var c := s.duplicate()
 		c["fx"] = float(s.x)
-		c["state"] = "idle" if s.type == "puffer" else "rest"
+		c["fy"] = float(s.y)
+		c["state"] = {"puffer": "idle", "eel": "rest"}.get(s.type, "drift")
 		c["t"] = rng.randf_range(0.0, 2.0)
 		c["phase"] = rng.randf_range(0.0, TAU)
 		c["cooldown"] = 0.0
@@ -115,6 +123,8 @@ func update(dt: float, direction: String) -> void:
 	elapsed += dt
 	message_time = maxf(0.0, message_time - dt)
 	cooldown = maxf(0.0, cooldown - dt)
+	sonar_cooldown = maxf(0.0, sonar_cooldown - dt)
+	sonar_time = maxf(0.0, sonar_time - dt)
 	drilling = false
 
 	if at_surface():
@@ -202,7 +212,11 @@ func _break_tile(target: Vector2i, m: int) -> void:
 		item = {"kind": "scrap", "value": 0}
 		say("Scrap metal! Old Brine says it's 'roof-grade'. Old Brine says that about everything.", 3.0)
 	elif int(WorldModel.info(m).value) > 0:
-		item = {"kind": "copper" if m == WorldModel.Mat.COPPER else "gold", "value": int(WorldModel.info(m).value)}
+		var kinds := {WorldModel.Mat.COPPER: "copper", WorldModel.Mat.GOLD: "gold", WorldModel.Mat.CRYSTAL: "crystal"}
+		item = {"kind": kinds.get(m, "ore"), "value": int(WorldModel.info(m).value)}
+		if m == WorldModel.Mat.CRYSTAL:
+			progress.stats.crystal_mined += 1
+			say("A lantern crystal! It hums. Pip is going to want to lick it. Do not let Pip lick it.", 3.5)
 	if not item.is_empty():
 		cargo.append(item)
 	world.set_tile(target.x, target.y, WorldModel.Mat.WATER)
@@ -294,12 +308,39 @@ func blocking_puffer(target: Vector2i) -> Variant:
 func _update_creatures(dt: float) -> void:
 	for c: Dictionary in creatures:
 		c.cooldown = maxf(0.0, float(c.cooldown) - dt)
-		if c.type == "puffer":
-			_update_puffer(c, dt)
-		else:
-			_update_eel(c, dt)
+		match c.type:
+			"puffer":
+				_update_puffer(c, dt)
+			"eel":
+				_update_eel(c, dt)
+			"jelly":
+				_update_jelly(c, dt)
 		if result != Result.NONE:
 			return
+
+
+## Lantern jellyfish: bob slowly up and down their cave; touching one stings.
+## Their glow is the telegraph: they're the only bright things in the dark.
+func _update_jelly(c: Dictionary, dt: float) -> void:
+	c.phase = float(c.phase) + dt * 0.55
+	var mid := (int(c.y0) + int(c.y1)) * 0.5
+	var half := (int(c.y1) - int(c.y0)) * 0.5
+	c.fy = mid + sin(float(c.phase)) * half
+	var d := Vector2(pos).distance_to(Vector2(float(c.fx), float(c.fy)))
+	if d < 0.85 and float(c.cooldown) == 0.0:
+		c.cooldown = 2.0
+		events.append({"type": "jelly_sting"})
+		_hurt(JELLY_DAMAGE, "Zzap-wobble! A lantern jellyfish stung you for %d seconds of air. Pretty, but rude." % int(JELLY_DAMAGE))
+
+
+## Sonar Ping gadget: reveals ore, curios and creatures nearby for a few seconds.
+func ping() -> bool:
+	if not progress.gadgets.get("sonar", false) or sonar_cooldown > 0.0 or result != Result.NONE:
+		return false
+	sonar_cooldown = SONAR_COOLDOWN
+	sonar_time = SONAR_TIME
+	events.append({"type": "sonar"})
+	return true
 
 
 ## IDLE drift -> INFLATING (telegraph) -> INFLATED (blocks, spiky) -> DEFLATING once left alone.

@@ -56,6 +56,10 @@ func _draw_tile(x: int, y: int, m: int, shade: float) -> void:
 				draw_circle(dp, 1.6, base.darkened(0.18))
 			if world.get_tile(x, y - 1) == WorldModel.Mat.WATER and y > WorldModel.SEABED and h > 0.55:
 				_kelp(p + Vector2(TS * (0.2 + h * 0.6), 0), h)
+		WorldModel.Mat.CRYSTAL:
+			# Dark grotto rock; the crystal cluster itself is drawn glowing in glow_view.
+			draw_rect(r, Color("3d3f5c").darkened(shade * 0.5))
+			draw_line(p + Vector2(5, 30), p + Vector2(18, 24), Color("2c2d45"), 2.0)
 		WorldModel.Mat.ROCK, WorldModel.Mat.COPPER, WorldModel.Mat.GOLD, WorldModel.Mat.CURIO:
 			var rock := Color("66817d").lerp(Color("5a7471"), v).darkened(shade)
 			if m == WorldModel.Mat.GOLD:

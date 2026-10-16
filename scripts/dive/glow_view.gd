@@ -1,0 +1,121 @@
+extends Node2D
+## Things that glow above the grotto darkness: lantern crystals, glowing coral,
+## lantern jellyfish, and the sonar ping's ring plus its highlights.
+## Lives in a CanvasLayer that follows the camera.
+
+const TS := 40.0
+
+var sim: DiveSim
+var view_rect := Rect2()
+var darkness := 0.0
+var _t := 0.0
+var _ping_origin := Vector2.ZERO
+
+
+func ping_at(world_pos: Vector2) -> void:
+	_ping_origin = world_pos
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	queue_redraw()
+
+
+func _draw() -> void:
+	if sim == null:
+		return
+	var world := sim.world
+	var x0 := maxi(0, int(view_rect.position.x / TS) - 1)
+	var x1 := mini(WorldModel.WIDTH, int(view_rect.end.x / TS) + 2)
+	var y0 := maxi(WorldModel.GROTTO_ROW - 2, int(view_rect.position.y / TS) - 1)
+	var y1 := mini(WorldModel.HEIGHT, int(view_rect.end.y / TS) + 2)
+	for y in range(y0, y1):
+		for x in range(x0, x1):
+			var m := world.get_tile(x, y)
+			var c := Vector2(x, y) * TS + Vector2(TS, TS) * 0.5
+			if m == WorldModel.Mat.CRYSTAL:
+				var pulse := 0.5 + 0.5 * sin(_t * 2.0 + x * 1.7 + y)
+				draw_circle(c, TS * (0.75 + 0.1 * pulse), Color(0.55, 0.45, 1.0, 0.10 + 0.08 * pulse))
+				draw_circle(c, TS * 0.42, Color(0.7, 0.6, 1.0, 0.16 + 0.1 * pulse))
+				_crystal(c)
+			elif m != WorldModel.Mat.WATER and m != WorldModel.Mat.BEDROCK and world.get_tile(x, y - 1) == WorldModel.Mat.WATER:
+				var h := fmod(float(x * 73 + y * 37) * 0.618, 1.0)
+				if h > 0.62:
+					var cp := Vector2(x * TS + TS * (0.2 + h * 0.6), y * TS + 2)
+					var glow := 0.45 + 0.35 * sin(_t * 1.5 + h * 10.0)
+					draw_circle(cp, 7.0, Color(0.3, 1.0, 0.85, 0.12 * glow))
+					for k in 3:
+						draw_line(cp, cp + Vector2((k - 1) * 4.0, -7.0 - k % 2 * 3.0), Color(0.45, 1.0, 0.9, 0.8 * glow), 2.0)
+	for c: Dictionary in sim.creatures:
+		if c.type == "jelly":
+			var p := Vector2(float(c.fx), float(c.fy)) * TS + Vector2(TS, TS) * 0.5
+			if view_rect.grow(TS * 3).has_point(p):
+				_jelly(p, float(c.phase), float(c.cooldown) > 0.0)
+	if sim.sonar_time > 0.0:
+		_sonar()
+
+
+func _crystal(c: Vector2) -> void:
+	var cols := [Color("b9a4ff"), Color("8fe9ff"), Color("d6b8ff")]
+	var shards := [[Vector2(-9, 12), Vector2(-4, -10), Vector2(1, 12)], [Vector2(-2, 12), Vector2(5, -14), Vector2(11, 12)], [Vector2(6, 12), Vector2(13, 0), Vector2(15, 12)]]
+	for i in shards.size():
+		var pts := PackedVector2Array()
+		for v: Vector2 in shards[i]:
+			pts.append(c + v)
+		draw_colored_polygon(pts, cols[i])
+		draw_line(pts[0].lerp(pts[1], 0.3), pts[1], Color(1, 1, 1, 0.75), 1.5)
+
+
+func _jelly(p: Vector2, phase: float, stung: bool) -> void:
+	var pulse := 0.5 + 0.5 * sin(phase * 4.0)
+	var col := Color(1.0, 0.55, 0.85) if not stung else Color(1.0, 0.95, 0.6)
+	draw_circle(p, 34.0, Color(col, 0.07 + 0.05 * pulse))
+	draw_circle(p, 20.0, Color(col, 0.1 + 0.06 * pulse))
+	for k in 5:
+		var tx := -10.0 + k * 5.0
+		var pts := PackedVector2Array()
+		for s in 6:
+			var t := s / 5.0
+			pts.append(p + Vector2(tx + sin(phase * 3.0 + k + t * 4.0) * 3.0, 4.0 + t * (20.0 + pulse * 6.0)))
+		draw_polyline(pts, Color(col, 0.75), 1.5, true)
+	var dome := PackedVector2Array()
+	var w := 14.0 + pulse * 2.0
+	for s in 13:
+		var a := PI + PI * s / 12.0
+		dome.append(p + Vector2(cos(a) * w, sin(a) * (12.0 - pulse * 2.0) + 4.0))
+	draw_colored_polygon(dome, Color(col, 0.65))
+	draw_polyline(dome, Color(1, 1, 1, 0.8), 1.5, true)
+	draw_circle(p + Vector2(-4, -2), 1.6, Color(0.2, 0.1, 0.2))
+	draw_circle(p + Vector2(4, -2), 1.6, Color(0.2, 0.1, 0.2))
+
+
+func _sonar() -> void:
+	var age := DiveSim.SONAR_TIME - sim.sonar_time
+	var fade := clampf(sim.sonar_time / DiveSim.SONAR_TIME, 0.0, 1.0)
+	var r := minf(1.0, age / 0.8) * DiveSim.SONAR_RADIUS * TS
+	draw_arc(_ping_origin, r, 0, TAU, 64, Color(0.5, 1.0, 0.9, 0.7 * fade), 3.0, true)
+	draw_arc(_ping_origin, r * 0.8, 0, TAU, 64, Color(0.5, 1.0, 0.9, 0.3 * fade), 2.0, true)
+	var center := sim.pos
+	var rr := int(DiveSim.SONAR_RADIUS)
+	for y in range(center.y - rr, center.y + rr + 1):
+		for x in range(center.x - rr, center.x + rr + 1):
+			var tile_center := Vector2(x, y) * TS + Vector2(TS, TS) * 0.5
+			if tile_center.distance_to(_ping_origin) > r:
+				continue
+			var m := sim.world.get_tile(x, y)
+			var col := Color(0, 0, 0, 0)
+			match m:
+				WorldModel.Mat.COPPER:
+					col = Color("e07a3a")
+				WorldModel.Mat.GOLD:
+					col = Color("ffd34d")
+				WorldModel.Mat.CRYSTAL:
+					col = Color("c7a8ff")
+				WorldModel.Mat.CURIO, WorldModel.Mat.SCRAP:
+					col = Color("7fe0b0")
+			if col.a > 0.0:
+				draw_rect(Rect2(Vector2(x, y) * TS + Vector2(3, 3), Vector2(TS - 6, TS - 6)), Color(col, 0.9 * fade), false, 3.0)
+	for c: Dictionary in sim.creatures:
+		var cp := Vector2(float(c.fx), float(c.get("fy", c.y))) * TS + Vector2(TS, TS) * 0.5
+		if cp.distance_to(_ping_origin) <= r:
+			draw_arc(cp, 22.0, 0, TAU, 24, Color(1.0, 0.4, 0.4, 0.9 * fade), 2.5, true)
