@@ -113,5 +113,57 @@
 		{"speaker": "Old Brine", "text": "Round drill's better. Pointy ones get stuck. Like my opinions."},
 		{"speaker": "Luma", "text": "I'm proud of you. Now take your boots off, you're dripping on the cat."},
 		{"speaker": "Pip", "text": "If the crab is guarding something, maybe it's lonely. Have you tried saying hi?"}
+	],
+	"deep_arrivals": {
+	"abyssal": [
+		{
+			"speaker": "Miso",
+			"text": "A rib cage big enough to shelter a library lies in the blue silt. Every bone carries a little garden."
+		},
+		{
+			"speaker": "Pip",
+			"text": "A sonar lullaby calms its sting."
+		}
+	],
+	"vents": [
+		{
+			"speaker": "Miso",
+			"text": "Warm chimneys ring a crab-sized spa. A hand-painted sign asks visitors to bring their own towel."
+		},
+		{
+			"speaker": "Pip",
+			"text": "A sonar ping vents its pressure and makes it deflate."
+		}
+	],
+	"kingdom": [
+		{
+			"speaker": "Miso",
+			"text": "A cat-eared throne sits beneath green arches. The crown fits a kettle. Miso leaves it where it belongs."
+		},
+		{
+			"speaker": "Pip",
+			"text": "Sonar interrupts the royal charge; rock still blocks its zap."
+		}
+	],
+	"trench": [
+		{
+			"speaker": "Miso",
+			"text": "A lost satellite rests in a silent ravine. Its last message is a weather report: wet, with scattered fish."
+		},
+		{
+			"speaker": "Pip",
+			"text": "Swim quietly: this eel only begins charging when you drill nearby."
+		}
+	],
+	"bottom": [
+		{
+			"speaker": "Miso",
+			"text": "At the bottom of everything hangs a brass bath plug labelled DO NOT PULL. Some mysteries deserve to stay plugged."
+		},
+		{
+			"speaker": "Pip",
+			"text": "Stop drilling to pass safely; its filaments react to drill vibrations."
+		}
 	]
+}
 }

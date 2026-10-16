@@ -20,5 +20,15 @@
 	{"id": "HEART", "title": "The Heart of the Sea", "desc": "Find what the machine was guarding.", "event": "heart", "reward": 200},
 	{"id": "FIRST_CRAB", "title": "A Clawful of Junk", "desc": "Collect from the Crab Catcher.", "event": "idle_claim", "key": "crab_trap", "reward": 20},
 	{"id": "FIRST_KELP", "title": "Sea Vegetables", "desc": "Collect a kelp harvest.", "event": "idle_claim", "key": "kelp", "reward": 20},
-	{"id": "HARBOR_BUILT", "title": "Everyone Has a Hobby", "desc": "Build all five harbor generators.", "event": "idle_built", "min": 5, "reward": 60}
+	{"id": "HARBOR_BUILT", "title": "Everyone Has a Hobby", "desc": "Build all five harbor generators.", "event": "idle_built", "min": 5, "reward": 60},
+	{"id": "ARRIVE_ABYSSAL", "title": "Chart The Abyssal Plain", "desc": "Enter this deep-ocean chapter.", "event": "biome_arrival", "key": "abyssal", "reward": 60},
+	{"id": "LANDMARK_ABYSSAL", "title": "The Whale Library", "desc": "Visit the landmark and bring home its story.", "event": "landmark", "key": "whale_fall", "reward": 80},
+	{"id": "ARRIVE_VENTS", "title": "Chart The Magma Vents", "desc": "Enter this deep-ocean chapter.", "event": "biome_arrival", "key": "vents", "reward": 60},
+	{"id": "LANDMARK_VENTS", "title": "The Crab Sauna", "desc": "Visit the landmark and bring home its story.", "event": "landmark", "key": "crab_sauna", "reward": 80},
+	{"id": "ARRIVE_KINGDOM", "title": "Chart The Sunken Kingdom", "desc": "Enter this deep-ocean chapter.", "event": "biome_arrival", "key": "kingdom", "reward": 60},
+	{"id": "LANDMARK_KINGDOM", "title": "The Throne of Purrs", "desc": "Visit the landmark and bring home its story.", "event": "landmark", "key": "cat_throne", "reward": 80},
+	{"id": "ARRIVE_TRENCH", "title": "Chart The Trench", "desc": "Enter this deep-ocean chapter.", "event": "biome_arrival", "key": "trench", "reward": 60},
+	{"id": "LANDMARK_TRENCH", "title": "The Fallen Star", "desc": "Visit the landmark and bring home its story.", "event": "landmark", "key": "lost_satellite", "reward": 80},
+	{"id": "ARRIVE_BOTTOM", "title": "Chart The Bottom of Everything", "desc": "Enter this deep-ocean chapter.", "event": "biome_arrival", "key": "bottom", "reward": 60},
+	{"id": "LANDMARK_BOTTOM", "title": "The Bath Plug", "desc": "Visit the landmark and bring home its story.", "event": "landmark", "key": "bath_plug", "reward": 80}
 ]

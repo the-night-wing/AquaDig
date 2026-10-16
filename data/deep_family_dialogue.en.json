@@ -1,0 +1,12 @@
+{
+	"goal_complete/boat":[{"speaker":"Luma","text":"Three seats. You remembered a seat for yourself."},{"speaker":"Miso","text":"I was told the family boat should contain the family."},{"speaker":"Pip","text":"I named it the Sandwich. Nobody can say we forgot lunch now."}],
+	"goal_complete/workshop":[{"speaker":"Pip","text":"My own workbench! And a sign that says EXPERIMENTS HAPPEN."},{"speaker":"Luma","text":"We agreed on a fire extinguisher before a sign."},{"speaker":"Miso","text":"I bought two. One is for the sign."}],
+	"goal_complete/greenhouse":[{"speaker":"Luma","text":"Warm soil. Real sunlight. A place to grow things slowly."},{"speaker":"Miso","text":"Captain the tomato looks happy."},{"speaker":"Luma","text":"Captain appreciates that you come home."}],
+	"goal_complete/library":[{"speaker":"Pip","text":"Every shelf has a story from our dives."},{"speaker":"Nori","text":"Can I borrow the one with the soup?"},{"speaker":"Miso","text":"You wrote that one."},{"speaker":"Nori","text":"I want to know how it ends."}],
+	"goal_complete/homecoming":[{"speaker":"Old Brine","text":"Eight kilometres down and you still came back for dinner. Good captain."},{"speaker":"Pip","text":"Dad! Ring the ferry bell! The whole harbor is here!"},{"speaker":"Luma","text":"The ocean can wait tonight."},{"speaker":"Miso","text":"It has a plug. It'll keep."}],
+	"goal_delayed/boat":[{"speaker":"Luma","text":"The boat can wait. We can picnic on the pier today."}],
+	"goal_delayed/workshop":[{"speaker":"Pip","text":"The kitchen table is still a perfectly good laboratory. Mum says temporarily."}],
+	"goal_delayed/greenhouse":[{"speaker":"Luma","text":"The windowsill garden is doing fine. Captain has no complaints."}],
+	"goal_delayed/library":[{"speaker":"Nori","text":"Our book club can share one book for now. We read very slowly."}],
+	"goal_delayed/homecoming":[{"speaker":"Miso","text":"We don't need a new pier to have dinner together. Pull up a chair."}]
+}

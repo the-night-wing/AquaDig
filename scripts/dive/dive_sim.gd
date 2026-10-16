@@ -74,6 +74,7 @@ var message_time := 0.0
 var events: Array = []
 
 var _low_warned := 0
+var _drill_noise := 0.0
 
 
 func _init(world_model: WorldModel, prog: Progress) -> void:
@@ -133,6 +134,7 @@ func update(dt: float, direction: String) -> void:
 	cooldown = maxf(0.0, cooldown - dt)
 	sonar_cooldown = maxf(0.0, sonar_cooldown - dt)
 	sonar_time = maxf(0.0, sonar_time - dt)
+	_drill_noise = maxf(0.0, _drill_noise - dt)
 	drilling = false
 
 	if at_surface():
@@ -220,6 +222,7 @@ func update(dt: float, direction: String) -> void:
 		dig_target = target
 		dig_progress = 0.0
 	drilling = true
+	_drill_noise = 0.2
 	dig_progress += dt * progress.drill_speed() / float(WorldModel.info(m).time)
 	if dig_progress >= 1.0:
 		_break_tile(target, m)
@@ -394,6 +397,28 @@ func _after_move() -> void:
 			if d % 20 == 0:
 				events.append({"type": "depth_record", "depth": d})
 	_check_treasure()
+	_check_deep_content()
+
+
+## Discoveries are durable once-only flags; scenes and objectives consume events.
+func _check_deep_content() -> void:
+	for chapter: Dictionary in Content.deep_biomes():
+		if pos.y < int(chapter.row):
+			continue
+		var arrival_flag := "biome_" + str(chapter.id)
+		if not progress.has_flag(arrival_flag):
+			progress.set_flag(arrival_flag)
+			progress.add_journal(arrival_flag, chapter.name, chapter.journal)
+			events.append({"type": "biome_arrival", "key": chapter.id})
+		var landmark: Dictionary = chapter.landmark
+		var flag := "landmark_" + str(landmark.id)
+		if pos.distance_to(Vector2i(int(landmark.x), int(landmark.y))) <= 2.0 and not progress.has_flag(flag):
+			progress.set_flag(flag)
+			progress.add_journal(flag, landmark.name, chapter.journal)
+			if not progress.discoveries.has(landmark.id):
+				progress.discoveries.append(landmark.id)
+			events.append({"type": "landmark", "key": landmark.id})
+			say("Found: %s. %s" % [landmark.name, chapter.creature.counterplay], 6.0)
 
 
 func _check_treasure() -> void:
@@ -495,6 +520,10 @@ func _update_jelly(c: Dictionary, dt: float) -> void:
 	var half := (int(c.y1) - int(c.y0)) * 0.5
 	c.fy = mid + sin(float(c.phase)) * half
 	var d := Vector2(pos).distance_to(Vector2(float(c.fx), float(c.fy)))
+	if c.get("variant", "") == "lullaby" and sonar_time > 0.0:
+		return
+	if c.get("variant", "") == "still" and _drill_noise <= 0.0:
+		return
 	if d < 0.85 and float(c.cooldown) == 0.0:
 		c.cooldown = 2.0
 		events.append({"type": "jelly_sting"})
@@ -513,6 +542,10 @@ func ping() -> bool:
 
 ## IDLE drift -> INFLATING (telegraph) -> INFLATED (blocks, spiky) -> DEFLATING once left alone.
 func _update_puffer(c: Dictionary, dt: float) -> void:
+	if c.get("variant", "") == "steam" and sonar_time > 0.0:
+		c.state = "deflating"
+		c.t = 0.0
+		return
 	var tile := puffer_tile(c)
 	var d := (pos - tile).abs()
 	var dist := maxi(d.x, d.y)
@@ -551,6 +584,13 @@ func _update_puffer(c: Dictionary, dt: float) -> void:
 
 ## REST -> CHARGE (sparks, telegraph) -> ZAP (hits within range if not hidden behind rock).
 func _update_eel(c: Dictionary, dt: float) -> void:
+	if c.get("variant", "") == "royal" and sonar_time > 0.0:
+		c.state = "rest"
+		c.t = 0.0
+		return
+	if c.get("variant", "") == "echo" and c.state == "rest" and _drill_noise <= 0.0:
+		c.t = 0.0
+		return
 	var home := Vector2i(int(c.x), int(c.y))
 	c.t = float(c.t) + dt
 	match c.state:

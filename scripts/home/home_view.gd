@@ -20,6 +20,8 @@ var _line_index := 0
 var _net_button: Button
 var _board_button: Button
 var _talk_index := -1
+var _calendar_month_offset := 0
+const FAMILY_CALENDAR := preload("res://scripts/core/family_calendar.gd")
 
 
 func _ready() -> void:
@@ -166,6 +168,10 @@ func _what_next() -> String:
 func _requirement_text(g: Dictionary) -> String:
 	var req: Dictionary = g.get("requires", {})
 	var parts: PackedStringArray = []
+	if req.has("depth_m"):
+		parts.append("Reach %d m (%d m explored)" % [int(req.depth_m), int(Game.progress.stats.deepest_m)])
+	if req.has("flag"):
+		parts.append("Find the bath plug" + (" (found)" if Game.progress.has_flag(req.flag) else ""))
 	if req.has("discoveries"):
 		parts.append("%d/%d discoveries" % [mini(Game.progress.discoveries.size(), int(req.discoveries)), int(req.discoveries)])
 	if req.has("scrap"):
@@ -299,7 +305,15 @@ func _close_row(box: VBoxContainer) -> void:
 
 
 func _open_goals() -> void:
-	var box := _open("Family Goals")
+	var outer := _open("Family Goals")
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 550)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 12)
+	scroll.add_child(box)
 	var p := Game.progress
 	for g: Dictionary in Content.goals():
 		var state := p.goal_state(g.id)
@@ -329,7 +343,7 @@ func _open_goals() -> void:
 		v.add_child(give)
 	box.add_child(UiKit.label("No deadlines. The family is happy to wait — and happier when you visit.", 15, UiKit.MUTED, true))
 	box.add_child(UiKit.secondary(UiKit.button("Decorate the house (%d/%d)" % [p.decor.size(), Content.decorations().size()], _open_decor, 48)))
-	_close_row(box)
+	_close_row(outer)
 
 
 func _open_decor() -> void:
@@ -526,9 +540,33 @@ func _open_calendar() -> void:
 	var today: String = Game.time.local_date_key()
 	var parts := today.split("-")
 	var year := int(parts[0])
-	var month := int(parts[1])
-	var box := _open("Family Calendar")
-	box.add_child(_centered(UiKit.label("%s %d" % [MONTHS[month - 1], year], 22, UiKit.TEXT)))
+	var month := int(parts[1]) + _calendar_month_offset
+	while month < 1:
+		month += 12
+		year -= 1
+	while month > 12:
+		month -= 12
+		year += 1
+	var outer := _open("Family Calendar")
+	var navigation := HBoxContainer.new()
+	outer.add_child(navigation)
+	navigation.add_child(UiKit.secondary(UiKit.button("<", func() -> void:
+		_calendar_month_offset -= 1
+		_open_calendar(), 42)))
+	var month_title := _centered(UiKit.label("%s %d" % [MONTHS[month - 1], year], 22, UiKit.TEXT))
+	month_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	navigation.add_child(month_title)
+	navigation.add_child(UiKit.secondary(UiKit.button(">", func() -> void:
+		_calendar_month_offset += 1
+		_open_calendar(), 42)))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 530)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 10)
+	scroll.add_child(box)
 
 	var first_unix := int(Time.get_unix_time_from_datetime_string("%04d-%02d-01" % [year, month]))
 	var first_wd: int = Time.get_datetime_dict_from_unix_time(first_unix).weekday  # 0 = Sunday
@@ -562,12 +600,24 @@ func _open_calendar() -> void:
 		sb.content_margin_top = 2
 		sb.content_margin_bottom = 2
 		cell.add_theme_stylebox_override("panel", sb)
-		var l := UiKit.label(str(day) + ("  *" if stamped > 0 else ""), 15, Color("2b1d14") if stamped == 0 else Color("b8452a"))
+		var family_date := FAMILY_CALENDAR.month_events(year, month).any(func(event: Dictionary) -> bool: return event.date == key)
+		var l := UiKit.label(str(day) + (" +" if family_date else "") + ("*" if stamped > 0 else ""), 15, Color("2b1d14") if stamped == 0 else Color("b8452a"))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cell.add_child(l)
 		grid.add_child(cell)
-	box.add_child(UiKit.label("*  = a Harbor Board job done that day. Blank days are fine. Nobody's counting.", 13, UiKit.MUTED, true))
+	box.add_child(UiKit.label("+ = family visit · * = Harbor Board keepsake. Blank days are fine. Past visits stay available.", 13, UiKit.MUTED, true))
+	box.add_child(UiKit.label("Family visits", 20, UiKit.ACCENT))
+	for event: Dictionary in FAMILY_CALENDAR.month_events(year, month):
+		box.add_child(UiKit.label("%s · %s" % [event.date, event.title], 18, UiKit.ACCENT, true))
+		box.add_child(UiKit.label(event.desc, 15, UiKit.TEXT, true))
+		var claimed := p.calendar_claims.has(event.key)
+		var upcoming: bool = str(event.date) > today
+		var key: String = event.key
+		var visit := UiKit.button("Visited" if claimed else ("Upcoming" if upcoming else "Visit · +%d shells" % int(event.reward)), func() -> void:
+			_visit_family_event(key), 46)
+		visit.disabled = claimed or upcoming
+		box.add_child(visit)
 
 	var g := p.current_goal()
 	if not g.is_empty():
@@ -600,12 +650,24 @@ func _open_calendar() -> void:
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	box.add_child(row)
+	outer.add_child(row)
 	for b: Array in [["Harbor Board", _open_board], ["Family Goals", _open_goals], ["Close", _close_modal]]:
 		var btn := UiKit.secondary(UiKit.button(b[0], b[1], 46))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.add_theme_font_size_override("font_size", 16)
 		row.add_child(btn)
+
+
+func _visit_family_event(key: String) -> void:
+	var event := FAMILY_CALENDAR.claim(Game.progress, key, Game.time.local_date_key())
+	if event.is_empty():
+		return
+	Sfx.play("treasure")
+	Game.home_queue.append({"title": event.title, "lines": event.lines})
+	Game.save_game()
+	Game.notify_changed()
+	_close_modal()
+	_play_next_scene()
 
 
 func _centered(c: Control) -> Control:
@@ -643,7 +705,7 @@ func _open_trophies() -> void:
 func _open_settings() -> void:
 	var box := _open("Settings")
 	var p := Game.progress
-	for pref: Array in [["music", "Music"], ["sfx", "Sound effects"], ["reduced_shake", "Reduce screen shake"], ["story", "Story conversations"]]:
+	for pref: Array in [["music", "Music"], ["sfx", "Sound effects"], ["reduced_shake", "Reduce screen shake"], ["story", "Story conversations"], ["analytics", "Local debug analytics"]]:
 		var c := CheckButton.new()
 		c.text = pref[1]
 		c.button_pressed = p.prefs[pref[0]]

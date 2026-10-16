@@ -70,6 +70,7 @@ func _draw() -> void:
 	_draw_table()
 	_draw_extras()
 	_draw_decor()
+	_draw_deep_family()
 	_draw_wall_calendar()
 	_draw_family()
 	_draw_roof()
@@ -126,6 +127,37 @@ func _draw_window() -> void:
 			draw_line(r.position + Vector2(x, y), r.position + Vector2(x - 3, y + 10), Color(0.8, 0.9, 1.0, 0.6), 1.5)
 	draw_line(Vector2(r.get_center().x, r.position.y), Vector2(r.get_center().x, r.end.y), Color("6b4128"), 6.0)
 	draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), Color("6b4128"), 6.0)
+
+
+## Late family goals leave practical, visible additions in the home.
+func _draw_deep_family() -> void:
+	if done("boat"):
+		draw_colored_polygon(PackedVector2Array([Vector2(392, 148), Vector2(432, 148), Vector2(424, 158), Vector2(400, 158)]), Color("c57a43"))
+		draw_line(Vector2(412, 148), Vector2(412, 126), Color("6b4128"), 2.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(413, 128), Vector2(429, 145), Vector2(413, 145)]), Color("fff1cf"))
+	if done("workshop"):
+		draw_rect(Rect2(28, 340, 66, 35), Color("a46b46"))
+		draw_rect(Rect2(24, 336, 74, 7), Color("d9ae70"))
+		for i in 3:
+			draw_rect(Rect2(34, 347 + i * 8, 52, 5), Color("69442e"))
+			draw_circle(Vector2(60, 349 + i * 8), 1.5, Color("e8c889"))
+	if done("greenhouse"):
+		draw_rect(Rect2(480, 218, 48, 84), Color(0.5, 0.8, 0.85, 0.5))
+		draw_rect(Rect2(480, 218, 48, 84), Color("789c7b"), false, 3.0)
+		for i in 3:
+			var stem := Vector2(488 + i * 15, 296)
+			draw_rect(Rect2(stem - Vector2(5, 0), Vector2(10, 5)), Color("b46c47"))
+			draw_line(stem, stem - Vector2(0, 38 + i * 4), Color("4b925f"), 3.0)
+			draw_circle(stem - Vector2(3, 28), 5, Color("d9604c"))
+	if done("library"):
+		draw_rect(Rect2(24, 204, 164, 7), Color("6b4128"))
+		for i in 12:
+			draw_rect(Rect2(28 + i * 13, 181 - i % 3 * 4, 10, 23 + i % 3 * 4), Color.from_hsv(i * 0.08, 0.45, 0.8))
+	if done("homecoming"):
+		draw_line(Vector2(12, 45), Vector2(528, 45), Color("e8d5aa"), 2.0)
+		for i in 16:
+			var at := Vector2(16 + i * 32, 46)
+			draw_colored_polygon(PackedVector2Array([at, at + Vector2(22, 0), at + Vector2(11, 18)]), Color.from_hsv(i * 0.12, 0.55, 0.95))
 
 
 func _draw_shelves() -> void:

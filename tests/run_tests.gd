@@ -20,7 +20,7 @@ func _init() -> void:
 		"test_dailies_date_and_claims", "test_dailies_clock_rollback", "test_achievements_state_and_sync",
 		"test_grotto_world", "test_jelly_sting_cooldown", "test_sonar_gadget", "test_lift_bag",
 		"test_deep_quiet_machine", "test_decorations", "test_calendar_stamps",
-		"test_deep_world", "test_drill_tiers", "test_bombs", "test_beacons_and_air", "test_heat_and_hull",
+		"test_deep_chapters", "test_deep_variants", "test_deep_world", "test_drill_tiers", "test_bombs", "test_beacons_and_air", "test_heat_and_hull",
 	]:
 		_current = t
 		call(t)
@@ -843,3 +843,85 @@ func test_save_fuzz() -> void:
 	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
 	check(backup is Dictionary and int(backup.get("shells", 0)) == 42, "good backup survives corrupt-primary overwrite")
 	SaveService.delete_all(path)
+
+
+func test_deep_chapters() -> void:
+	var world := WorldModel.new()
+	var p := Progress.new()
+	var sim := _sim(world, p)
+	for chapter: Dictionary in Content.deep_biomes():
+		var land: Dictionary = chapter.landmark
+		var at := Vector2i(int(land.x), int(land.y))
+		check(world.get_tile(at.x, at.y) == WorldModel.Mat.WATER, "landmark accessible " + str(land.id))
+		sim.pos = at
+		sim._after_move()
+		check(p.has_flag("biome_" + str(chapter.id)) and p.has_flag("landmark_" + str(land.id)), "arrival and discovery " + str(chapter.id))
+		check(p.discoveries.has(land.id), "landmark in scrapbook " + str(land.id))
+		var events_before := sim.events.size()
+		sim._after_move()
+		check(sim.events.size() == events_before, "landmark once " + str(chapter.id))
+		check(Content.lines("deep_arrivals/" + str(chapter.id)).size() >= 2, "arrival story exists " + str(chapter.id))
+		var jokes := 0
+		for joke: Dictionary in Content.humor().radio:
+			if joke.get("requires_flag", "") == "biome_" + str(chapter.id):
+				jokes += 1
+		for joke: Dictionary in Content.humor().away_news:
+			if joke.get("requires_flag", "") == "biome_" + str(chapter.id):
+				jokes += 1
+		check(jokes >= 6, "six jokes " + str(chapter.id))
+	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(r.discoveries == p.discoveries and r.flags == p.flags and r.journal == p.journal, "deep memories persist")
+	for e: Dictionary in sim.events:
+		if e.type in ["biome_arrival", "landmark"]:
+			check(Objectives.handle(r, e.type, {"key": e.key}).size() == 1, "chapter objective pays once " + str(e.key))
+			check(Objectives.handle(r, e.type, {"key": e.key}).is_empty(), "no repeated chapter payout " + str(e.key))
+
+
+func test_deep_variants() -> void:
+	var sim := _sim()
+	var variants := {}
+	for c: Dictionary in sim.creatures:
+		if c.has("variant"):
+			variants[c.variant] = c
+	check(variants.size() == 5, "five chapter creature variants")
+	var lullaby: Dictionary = variants.lullaby
+	lullaby.phase = 0.0
+	sim.pos = Vector2i(int(lullaby.x), int(lullaby.y))
+	var before := sim.oxygen
+	sim.sonar_time = 3.0
+	sim._update_jelly(lullaby, 0.01)
+	check(sim.oxygen == before, "sonar calms whalefall jelly")
+	sim.sonar_time = 0.0
+	sim._update_jelly(lullaby, 0.01)
+	check(sim.oxygen < before, "whalefall jelly stings without sonar")
+	var steam: Dictionary = variants.steam
+	steam.state = "inflated"
+	sim.sonar_time = 3.0
+	sim._update_puffer(steam, 0.01)
+	check(steam.state == "deflating", "sonar vents steam puffer")
+	var royal: Dictionary = variants.royal
+	royal.state = "charge"
+	royal.t = 2.0
+	sim._update_eel(royal, 0.01)
+	check(royal.state == "rest" and royal.t == 0.0, "sonar interrupts crown eel")
+	var echo: Dictionary = variants.echo
+	sim.sonar_time = 0.0
+	echo.state = "rest"
+	echo.t = 3.0
+	sim._drill_noise = 0.0
+	sim._update_eel(echo, 0.1)
+	check(echo.state == "rest", "quiet swimming does not wake echo eel")
+	sim._drill_noise = 1.0
+	echo.t = 3.0
+	sim._update_eel(echo, 0.1)
+	check(echo.state == "charge", "drilling wakes echo eel")
+	var still: Dictionary = variants.still
+	still.phase = 0.0
+	sim.pos = Vector2i(int(still.x), int(still.y))
+	sim._drill_noise = 0.0
+	before = sim.oxygen
+	sim._update_jelly(still, 0.01)
+	check(sim.oxygen == before, "stillwater jelly permits quiet passage")
+	sim._drill_noise = 1.0
+	sim._update_jelly(still, 0.01)
+	check(sim.oxygen < before, "stillwater jelly reacts to drilling")

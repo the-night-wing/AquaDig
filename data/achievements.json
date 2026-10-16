@@ -29,5 +29,15 @@
 	{"key": "hamster_dad", "name": "Grandpa Eleven Times", "desc": "Hear the family news about Pip's hamster.", "flag": "hamsters", "hidden": true},
 	{"key": "artifact_collection", "name": "Museum of Odd Things", "desc": "Collect 10 discoveries.", "discoveries": 10, "hidden": true},
 	{"key": "first_crab", "name": "Claw and Order", "desc": "Collect your first crab.", "idle_lifetime": "crab_trap", "min": 1},
-	{"key": "harbor_built", "name": "Busy Harbor", "desc": "Build all five idle generators.", "idle_built": 5}
+	{"key": "harbor_built", "name": "Busy Harbor", "desc": "Build all five idle generators.", "idle_built": 5},
+	{"key": "arrive_abyssal", "name": "The Abyssal Plain", "desc": "Reach this deep-ocean chapter.", "flag": "biome_abyssal"},
+	{"key": "landmark_abyssal", "name": "The Whale Library", "desc": "Discover this chapter landmark.", "flag": "landmark_whale_fall"},
+	{"key": "arrive_vents", "name": "The Magma Vents", "desc": "Reach this deep-ocean chapter.", "flag": "biome_vents"},
+	{"key": "landmark_vents", "name": "The Crab Sauna", "desc": "Discover this chapter landmark.", "flag": "landmark_crab_sauna"},
+	{"key": "arrive_kingdom", "name": "The Sunken Kingdom", "desc": "Reach this deep-ocean chapter.", "flag": "biome_kingdom"},
+	{"key": "landmark_kingdom", "name": "The Throne of Purrs", "desc": "Discover this chapter landmark.", "flag": "landmark_cat_throne"},
+	{"key": "arrive_trench", "name": "The Trench", "desc": "Reach this deep-ocean chapter.", "flag": "biome_trench"},
+	{"key": "landmark_trench", "name": "The Fallen Star", "desc": "Discover this chapter landmark.", "flag": "landmark_lost_satellite"},
+	{"key": "arrive_bottom", "name": "The Bottom of Everything", "desc": "Reach this deep-ocean chapter.", "flag": "biome_bottom"},
+	{"key": "landmark_bottom", "name": "The Bath Plug", "desc": "Discover this chapter landmark.", "flag": "landmark_bath_plug"}
 ]

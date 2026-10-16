@@ -20,6 +20,7 @@ func _draw() -> void:
 	_draw_treasure()
 	_draw_bell()
 	_draw_crab()
+	_draw_landmarks()
 	for c: Dictionary in sim.creatures:
 		var p := Vector2(float(c.fx), float(c.y)) * TS + Vector2(TS, TS) * 0.5
 		if not view_rect.grow(TS * 4).has_point(p):
@@ -28,7 +29,51 @@ func _draw() -> void:
 			_draw_puffer(c, p)
 		elif c.type == "eel":
 			_draw_eel(c, p)
+		if c.has("variant"):
+			draw_string(ThemeDB.fallback_font, p + Vector2(-70, -64), str(c.get("name", "")), HORIZONTAL_ALIGNMENT_CENTER, 140, 14, Color("ffd166"))
 	_draw_cracks()
+
+
+## Large silhouettes give every deep chapter a place worth remembering.
+func _draw_landmarks() -> void:
+	for chapter: Dictionary in Content.deep_biomes():
+		var landmark: Dictionary = chapter.landmark
+		var p := Vector2(int(landmark.x), int(landmark.y)) * TS + Vector2.ONE * TS * 0.5
+		if not view_rect.grow(300).has_point(p):
+			continue
+		var bone := Color("d8d4b8")
+		var brass := Color("e0b64e")
+		match landmark.shape:
+			"whale":
+				draw_line(p + Vector2(-170, 20), p + Vector2(120, 20), bone, 10.0)
+				for rib in 8:
+					var center := p + Vector2(-120 + rib * 30, 12)
+					draw_arc(center, 32 + rib * 3, PI, TAU, 20, bone, 6.0)
+				Paint.ellipse(self, p + Vector2(150, 15), Vector2(44, 26), bone)
+				draw_circle(p + Vector2(154, 7), 8, Color("253343"))
+			"sauna":
+				for i in 4:
+					var at := p + Vector2(-100 + i * 65, 55)
+					draw_rect(Rect2(at - Vector2(16, 90 + i % 2 * 25), Vector2(32, 90 + i % 2 * 25)), Color("744d58"))
+					for j in 3:
+						draw_circle(at + Vector2(sin(_t + j + i) * 10, -110 - j * 16), 9 - j, Color(0.7, 0.9, 1, 0.3))
+				Paint.ellipse(self, p + Vector2(0, 34), Vector2(44, 18), Color("c85f48"))
+			"throne":
+				draw_rect(Rect2(p + Vector2(-56, -80), Vector2(112, 115)), brass)
+				draw_rect(Rect2(p + Vector2(-38, -62), Vector2(76, 80)), Color("843c68"))
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-56, -80), p + Vector2(-56, -116), p + Vector2(-20, -80)]), brass)
+				draw_colored_polygon(PackedVector2Array([p + Vector2(56, -80), p + Vector2(56, -116), p + Vector2(20, -80)]), brass)
+				draw_rect(Rect2(p + Vector2(-84, 18), Vector2(168, 24)), brass)
+			"satellite":
+				for side in [-1, 1]:
+					var panel := Rect2(p + Vector2(side * 115 - 48, -25), Vector2(96, 60))
+					draw_rect(panel, Color("457baf"))
+					for i in 4:
+						draw_line(panel.position + Vector2(i * 24, 0), panel.position + Vector2(i * 24, 60), bone, 1.5)
+					draw_line(p, p + Vector2(side * 115, 0), bone, 5.0)
+				draw_rect(Rect2(p + Vector2(-32, -40), Vector2(64, 80)), bone)
+				draw_arc(p + Vector2(0, -65), 28, 0, PI, 20, brass, 5.0)
+		draw_string(ThemeDB.fallback_font, p + Vector2(-160, 100), str(landmark.name), HORIZONTAL_ALIGNMENT_CENTER, 320, 22, brass)
 
 
 func _draw_bell() -> void:

@@ -21,6 +21,11 @@ static func goals() -> Array:
 	return data if data is Array else []
 
 
+static func deep_biomes() -> Array:
+	var data: Variant = load_json("res://data/deep_biomes.json")
+	return data if data is Array else []
+
+
 static func goal(id: String) -> Dictionary:
 	for g: Dictionary in goals():
 		if g.get("id", "") == id:
@@ -52,6 +57,10 @@ static func dialogue() -> Dictionary:
 
 ## Dialogue lines for a key; supports "group/key" paths such as "goal_complete/lamp".
 static func lines(key: String) -> Array:
+	if key.begins_with("goal_complete/") or key.begins_with("goal_delayed/"):
+		var extra: Variant = load_json("res://data/deep_family_dialogue.en.json")
+		if extra is Dictionary and extra.get(key) is Array:
+			return extra[key]
 	var node: Variant = dialogue()
 	for part in key.split("/"):
 		if node is Dictionary and node.has(part):

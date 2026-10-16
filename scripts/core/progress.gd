@@ -50,9 +50,11 @@ var idle: Dictionary = {}
 var net: Dictionary:
 	get:
 		return _idle_state("net")
-var prefs := {"sfx": true, "music": true, "reduced_shake": false, "story": true}
+var prefs := {"sfx": true, "music": true, "reduced_shake": false, "story": true, "analytics": false}
 ## Optional daily Harbor Board: {date, max_date, tasks: [{id, progress, claimed}]}.
 var dailies: Dictionary = {}
+## Dated family events already visited, so reloads and clock changes cannot repeat rewards.
+var calendar_claims: Array = []
 var achievements := {"unlocked": [], "pending_sync": []}
 ## Snapshot of an unfinished dive (resumed paused on relaunch), or null.
 var dive: Variant = null
@@ -258,6 +260,10 @@ func current_goal() -> Dictionary:
 
 func goal_requirements_met(g: Dictionary) -> bool:
 	var req: Dictionary = g.get("requires", {})
+	if int(stats.deepest_m) < int(req.get("depth_m", 0)):
+		return false
+	if req.has("flag") and not has_flag(req.flag):
+		return false
 	if discoveries.size() < int(req.get("discoveries", 0)):
 		return false
 	if scrap < int(req.get("scrap", 0)):
@@ -533,6 +539,7 @@ func to_dict() -> Dictionary:
 		"idle": idle.duplicate(true),
 		"prefs": prefs.duplicate(),
 		"dailies": dailies.duplicate(true),
+		"calendar_claims": calendar_claims.duplicate(),
 		"achievements": achievements.duplicate(true),
 		"dive": dive,
 	}
@@ -571,6 +578,7 @@ static func from_dict(d: Dictionary) -> Progress:
 	p.seen_story = _arr(d, "seen_story")
 	p.humor_seen = _arr(d, "humor_seen")
 	p.humor_pending = _arr(d, "humor_pending")
+	p.calendar_claims = _arr(d, "calendar_claims")
 	var visits: Variant = d.get("goal_ready_visits", {})
 	if visits is Dictionary:
 		for key: Variant in visits:

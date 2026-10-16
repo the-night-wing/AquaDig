@@ -20,6 +20,8 @@ var next_dive_beacon := Vector2i(-1, -1)
 var platform: PlatformAchievements = AndroidPlayGames.new() if OS.get_name() == "Android" else PlatformAchievements.new()
 
 var _autosave := 0.0
+## Local session counters, never uploaded.
+var analytics := {"seconds": 0.0, "dive_seconds": 0.0, "dive_shells": 0, "idle_shells": 0, "returns": 0, "rescues": 0}
 
 
 func _ready() -> void:
@@ -31,6 +33,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	analytics.seconds += delta
 	_autosave += delta
 	if _autosave >= AUTOSAVE_SECONDS:
 		save_game()
@@ -121,6 +124,8 @@ func on_dive_started() -> Array:
 ## Ends the active dive: sells (or loses) cargo and queues the homecoming scenes.
 func finish_dive(sim: DiveSim) -> void:
 	var rescued := sim.result == DiveSim.Result.RESCUED
+	analytics.dive_seconds += sim.elapsed
+	analytics["rescues" if rescued else "returns"] += 1
 	var lines: Array = []
 	var objective_done: Array = []
 	if rescued:
@@ -148,6 +153,7 @@ func finish_dive(sim: DiveSim) -> void:
 				_:
 					sellable.append(item)
 		var value := progress.sell_cargo(sellable)
+		analytics.dive_shells += value
 		if value > 0:
 			lines.append({"speaker": "", "text": "Haul sold: %s — %d shells." % [_cargo_summary(sellable), value]})
 		if scrap_n > 0:
@@ -329,6 +335,7 @@ func collect_idle(id: String = "") -> Array:
 		if id != "" and id != d.id:
 			continue
 		var result := progress.idle_claim(d.id, time.now_utc())
+		analytics.idle_shells += int(result.shells)
 		if int(result.units) == 0:
 			continue
 		lines.append({"speaker": d.owner, "text": "%d %s: %d shells and %d scrap. %s" % [result.units, d.unit_plural, result.shells, result.scrap, d.get("claim_line", "A good day's work.")]})
@@ -341,3 +348,10 @@ func collect_idle(id: String = "") -> Array:
 		save_game()
 		changed.emit()
 	return lines
+
+
+func analytics_text() -> String:
+	var minutes := maxf(1.0 / 60.0, float(analytics.seconds) / 60.0)
+	var finished := int(analytics.returns) + int(analytics.rescues)
+	var average := float(analytics.dive_seconds) / maxf(1.0, finished)
+	return "Local session · %d min\nDive %.1f / idle %.1f shells/min\nMean dive %.0f s · safe returns %d/%d" % [int(minutes), float(analytics.dive_shells) / minutes, float(analytics.idle_shells) / minutes, average, int(analytics.returns), finished]

@@ -8,6 +8,7 @@ var _current: Node
 
 
 func _ready() -> void:
+	add_child(preload("res://scripts/ui/analytics_overlay.gd").new())
 	if Game.progress.dive is Dictionary:
 		go_dive()
 	else:

@@ -364,6 +364,22 @@ func _plan_deep() -> void:
 	# A gap in the roof: the way in.
 	for x in range(r.position.x + 6, r.position.x + 10):
 		_authored[idx(x, r.position.y)] = Mat.WATER
+	# Authored landmarks sit in open, accessible pockets, independent of chunk order.
+	for chapter: Dictionary in Content.deep_biomes():
+		var landmark: Dictionary = chapter.landmark
+		var center := Vector2i(int(landmark.x), int(landmark.y))
+		if chapter.id == "bottom":
+			continue  # The existing Plug chamber already supplies this landmark.
+		for dy in range(-3, 4):
+			for dx in range(-6, 7):
+				_authored[idx(center.x + dx, center.y + dy)] = Mat.WATER
+		var variant: Dictionary = chapter.creature
+		var spawn := {"type": variant.type, "variant": variant.variant, "name": variant.name, "x": center.x + 3, "y": center.y, "x0": center.x, "x1": center.x + 5, "y0": center.y - 2, "y1": center.y + 2}
+		deep_spawns.append(spawn)
+	# Stillwater jelly guards the last chapter's route, clear of the Plug itself.
+	for dy in range(-2, 3):
+		_authored[idx(16, 3200 + dy)] = Mat.WATER
+	deep_spawns.append({"type": "jelly", "variant": "still", "name": "Stillwater Jelly", "x": 16, "y": 3200, "y0": 3198, "y1": 3202})
 
 
 func _author_row(row: int, x0: int, x1: int) -> void:

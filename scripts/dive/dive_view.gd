@@ -236,6 +236,12 @@ func _handle_events() -> void:
 	sim.events.clear()
 	for e: Dictionary in events:
 		match e.type:
+			"biome_arrival":
+				Game.queue_story("deep_arrivals/" + str(e.key), "A new chapter")
+				done.append_array(Game.game_event("biome_arrival", {"key": e.key}))
+			"landmark":
+				Sfx.play("curio")
+				done.append_array(Game.game_event("landmark", {"key": e.key}))
 			"break":
 				var at := Vector2(e.x, e.y) * TS + Vector2(TS, TS) * 0.5
 				_burst(at, int(e.mat))

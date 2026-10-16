@@ -1,0 +1,147 @@
+[
+	{
+		"id": "abyssal",
+		"name": "The Abyssal Plain",
+		"row": 200,
+		"landmark": {
+			"id": "whale_fall",
+			"name": "The Whale Library",
+			"x": 16,
+			"y": 330,
+			"shape": "whale"
+		},
+		"creature": {
+			"type": "jelly",
+			"variant": "lullaby",
+			"name": "Whalefall Jelly",
+			"counterplay": "A sonar lullaby calms its sting."
+		},
+		"arrival": [
+			{
+				"speaker": "Miso",
+				"text": "A rib cage big enough to shelter a library lies in the blue silt. Every bone carries a little garden."
+			},
+			{
+				"speaker": "Pip",
+				"text": "A sonar lullaby calms its sting."
+			}
+		],
+		"journal": "A rib cage big enough to shelter a library lies in the blue silt. Every bone carries a little garden."
+	},
+	{
+		"id": "vents",
+		"name": "The Magma Vents",
+		"row": 600,
+		"landmark": {
+			"id": "crab_sauna",
+			"name": "The Crab Sauna",
+			"x": 16,
+			"y": 850,
+			"shape": "sauna"
+		},
+		"creature": {
+			"type": "puffer",
+			"variant": "steam",
+			"name": "Steam Puffer",
+			"counterplay": "A sonar ping vents its pressure and makes it deflate."
+		},
+		"arrival": [
+			{
+				"speaker": "Miso",
+				"text": "Warm chimneys ring a crab-sized spa. A hand-painted sign asks visitors to bring their own towel."
+			},
+			{
+				"speaker": "Pip",
+				"text": "A sonar ping vents its pressure and makes it deflate."
+			}
+		],
+		"journal": "Warm chimneys ring a crab-sized spa. A hand-painted sign asks visitors to bring their own towel."
+	},
+	{
+		"id": "kingdom",
+		"name": "The Sunken Kingdom",
+		"row": 1200,
+		"landmark": {
+			"id": "cat_throne",
+			"name": "The Throne of Purrs",
+			"x": 16,
+			"y": 1500,
+			"shape": "throne"
+		},
+		"creature": {
+			"type": "eel",
+			"variant": "royal",
+			"name": "Crown Eel",
+			"counterplay": "Sonar interrupts the royal charge; rock still blocks its zap."
+		},
+		"arrival": [
+			{
+				"speaker": "Miso",
+				"text": "A cat-eared throne sits beneath green arches. The crown fits a kettle. Miso leaves it where it belongs."
+			},
+			{
+				"speaker": "Pip",
+				"text": "Sonar interrupts the royal charge; rock still blocks its zap."
+			}
+		],
+		"journal": "A cat-eared throne sits beneath green arches. The crown fits a kettle. Miso leaves it where it belongs."
+	},
+	{
+		"id": "trench",
+		"name": "The Trench",
+		"row": 2000,
+		"landmark": {
+			"id": "lost_satellite",
+			"name": "The Fallen Star",
+			"x": 16,
+			"y": 2400,
+			"shape": "satellite"
+		},
+		"creature": {
+			"type": "eel",
+			"variant": "echo",
+			"name": "Echo Eel",
+			"counterplay": "Swim quietly: this eel only begins charging when you drill nearby."
+		},
+		"arrival": [
+			{
+				"speaker": "Miso",
+				"text": "A lost satellite rests in a silent ravine. Its last message is a weather report: wet, with scattered fish."
+			},
+			{
+				"speaker": "Pip",
+				"text": "Swim quietly: this eel only begins charging when you drill nearby."
+			}
+		],
+		"journal": "A lost satellite rests in a silent ravine. Its last message is a weather report: wet, with scattered fish."
+	},
+	{
+		"id": "bottom",
+		"name": "The Bottom of Everything",
+		"row": 3000,
+		"landmark": {
+			"id": "bath_plug",
+			"name": "The Bath Plug",
+			"x": 16,
+			"y": 3996,
+			"shape": "plug"
+		},
+		"creature": {
+			"type": "jelly",
+			"variant": "still",
+			"name": "Stillwater Jelly",
+			"counterplay": "Stop drilling to pass safely; its filaments react to drill vibrations."
+		},
+		"arrival": [
+			{
+				"speaker": "Miso",
+				"text": "At the bottom of everything hangs a brass bath plug labelled DO NOT PULL. Some mysteries deserve to stay plugged."
+			},
+			{
+				"speaker": "Pip",
+				"text": "Stop drilling to pass safely; its filaments react to drill vibrations."
+			}
+		],
+		"journal": "At the bottom of everything hangs a brass bath plug labelled DO NOT PULL. Some mysteries deserve to stay plugged."
+	}
+]

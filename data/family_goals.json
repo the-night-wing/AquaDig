@@ -43,5 +43,10 @@
 		"cost": 6000,
 		"requires": {"discoveries": 8},
 		"journal": "The house is warm, the workshop is tidy, and the Teakettle still sounds like a kettle. Some things should never change."
-	}
+	},
+	{"id":"boat","chapter":"Chapter 6","title":"Room for Everyone","desc":"A little family boat so Luma and Pip can join the quiet trips above the Magma Vents.","cost":5000,"requires":{"depth_m":1192},"journal":"A boat for three cats, a picnic basket and the number of sandwiches Old Brine calls sensible. The boat leans slightly to starboard."},
+	{"id":"workshop","chapter":"Chapter 7","title":"Pip's Workshop","desc":"A proper workbench for Pip's inventions, inspired by the Sunken Kingdom's craftsmanship.","cost":12000,"requires":{"depth_m":2392},"journal":"Pip's workshop opened. The first invention is a machine that tidies other machines. It immediately went on strike."},
+	{"id":"greenhouse","chapter":"Chapter 8","title":"A Garden Above the Deep","desc":"Build Luma a greenhouse after reaching the Trench. Warm soil, dry paws and entirely optional seaweed.","cost":25000,"requires":{"depth_m":3992},"journal":"The greenhouse smells of tomatoes and warm earth. Luma named the first sprout Captain. Captain is doing very well."},
+	{"id":"library","chapter":"Chapter 9","title":"Stories for the Harbor","desc":"Turn an empty room into a neighborhood library, full of stories from both ends of the ocean.","cost":50000,"requires":{"depth_m":5992},"journal":"The harbor library has books, beanbags and a whale-sized bookmark. Nori checks out the same cookbook every week. For the pictures."},
+	{"id":"homecoming","chapter":"Chapter 10","title":"Eight Kilometres, One Home","desc":"Find the bath plug, then build a gathering place on the pier for everyone who helped you get there.","cost":100000,"requires":{"flag":"the_plug"},"journal":"The whole harbor came to dinner. Pip rang the ferry bell. Miso looked at the sea, then at his family, and chose another helping of soup."}
 ]
