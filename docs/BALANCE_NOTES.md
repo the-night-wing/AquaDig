@@ -34,3 +34,13 @@ At current level L, the next upgrade costs round(base × 1.7^(L−1)) shells and
 Capacity is base + 2(L−1); interval is round(base × 0.85^(L−1)), with a 60 s minimum.
 All cap at level 6. Accrual settles at the old rate before an upgrade. Full storage discards extra time;
 a clock rollback never grants or repeats production. Income-share analysis follows in M3.
+
+
+## Desktop performance proxy (2026-10-16)
+
+`tests/benchmark.gd`: all deep chunks generated in **210 ms**; shifting a 540×960 visible terrain
+window at rows 250/800/1400/2400/3600 cost **6.36–6.90 ms/frame wall time** over 20 frames each.
+This includes headless engine scheduling, so it is not a GPU frame-time result.
+Mining a six-tile-wide path down the ocean produced **20,892 sparse modifications** and a
+**504,948-byte** indented JSON save. Gates assert <5 s chunk generation and <2 MB save.
+Phone frame times remain unmeasured until an authorized device is available.

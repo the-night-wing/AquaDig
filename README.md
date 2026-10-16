@@ -19,7 +19,7 @@ Open the folder in Godot 4.7.2 and press Play (main scene `res://scenes/main.tsc
 godot --headless --path . -s res://tests/run_tests.gd
 ```
 
-220 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
+745 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
 frame-rate independence, crab cooldown, upgrades, family goals, offline fishing-net math (caps and
 clock rollback), save/backup recovery, the humor event chains, pufferfish and eel behavior, the wreck and scrap, the objectives, the daily board (date refresh, clock rollback, single claim), and achievements (unlock once, sync queue).
 
@@ -27,10 +27,10 @@ clock rollback), save/backup recovery, the humor event chains, pufferfish and ee
 
 | Area | Notes |
 |---|---|
-| Dive | Port of the prototype: 32×150 world from seed 7241 (same mulberry32 sequence), sand/rock/copper/gold/bedrock, and curio tiles that hold funny junk. Oxygen 100 s, cargo 10, crab chamber, and a 250-shell treasure plus Grandpa's compass. The sim runs at a fixed 60 Hz step. |
+| Dive | Port of the prototype: 32×4000 world from seed 7241 (same mulberry32 sequence), sand/rock/copper/gold/bedrock, and curio tiles that hold funny junk. Oxygen 100 s, cargo 10, crab chamber, and a 250-shell treasure plus Grandpa's compass. The sim runs at a fixed 60 Hz step. |
 | Home | A drawn house that visibly changes for each of the 5 family goals (no deadlines, and a delayed goal only adds a cosmetic line of dialogue). Includes a dialogue player, scrapbook and settings. |
-| Economy | Drill, oxygen and cargo upgrades use the prototype's costs, capped at level 4. Shells only go to the family through an explicit "Give to Family" button. |
-| Idle | Nori's fishing net unlocks after your first sale: 1 fish per 20 min, holds 6, accrues at most 4 h offline, and has two small upgrades. |
+| Economy | Drill, oxygen, cargo and hull upgrades use data-defined curves, capped at level 15 (hull 10). Shells only go to the family through an explicit "Give to Family" button. |
+| Idle | Five harbor generators catch fish/crabs, grow kelp and salvage scrap. Six levels each, data-defined unlock requirements, 6 h offline cap, individual or bulk collection. |
 | Humor | `data/humor.en.json` holds "while you were in the depths" news at the dock (including gag chains and follow-ups), radio chatter during dives, rescue quips and curio descriptions. Effects only ever give small amounts of shells or cosmetic home props (hamster cage, medal, pager). |
 | Creatures (P5) | Pufferfish drift in pockets; get close and they puff up, block the way and hurt on contact, then calm down once you back off. Electric eels guard tunnels: they spark as a warning, then zap anything within about 3 tiles that has a clear line of sight, so hiding behind rock is safe. |
 | Wreck & scrap (P5) | The sunken ferry sits around 74 m: wreck planks, scrap metal and a brass bell worth 80 shells, found once. The roof goal now costs 8 scrap. |
@@ -41,7 +41,11 @@ clock rollback), save/backup recovery, the humor event chains, pufferfish and ee
 | Lantern Grotto | Below 146 m it goes dark, with a headlight around the sub (canvas shader). Glowing lantern crystals are worth 120 shells. Lantern jellyfish drift and sting (8 s, with a cooldown). The Sonar Ping gadget (350 shells, Q or the PING button) reveals ore and creatures nearby. Comes with new objectives, achievements, story beats and jokes. |
 | Lift Bag | A 500-shell gadget: once per dive, below 20 m, press L or the LIFT button to float home and keep your cargo. This removes the long-return-trip tax on deep dives (spec §10). |
 | The Deep Quiet | An ancient machine at the bottom (about 268 m). Drill out three hidden pressure valves (226–252 m) and the sealed round door opens. Inside is the Heart of the Sea (1000 shells), with the story finale. |
-| Save | `user://save.json`, written to a temp file first and backed up. Mined tunnels persist, and a dive in progress resumes paused. |
+| Save | Schema v2 `user://save.json`, validated temp write and backup recovery, v1 migration, malformed-field sanitization. Sparse mined tunnels persist; an unfinished dive resumes paused. |
+
+The deeper ocean has chapter floors at rows 600/1200/2000/3000, harder ores, heat, bombs, cable beacons, air canisters and a full store. The bath plug waits near 8 km.
+
+Additional checks: `godot --headless --path . -s res://tests/smoke.gd` loads all scripts and constructs each screen; `tests/benchmark.gd` measures chunks, terrain windows and a heavily mined save.
 
 P7 prep is done: an app icon, boot splash, export presets (Android debug APK and Windows), a Play Games adapter skeleton, and release docs in `docs/`. Not yet: installing export templates, an on-device test, a signed AAB, and the real Play Games plugin. See [docs/ANDROID_RELEASE_CHECKLIST.md](docs/ANDROID_RELEASE_CHECKLIST.md).
 

@@ -540,22 +540,23 @@ func to_dict() -> Dictionary:
 
 static func from_dict(d: Dictionary) -> Progress:
 	var p := Progress.new()
-	p.world_seed = int(d.get("world_seed", p.world_seed))
-	p.shells = maxi(0, int(d.get("shells", 0)))
-	p.scrap = maxi(0, int(d.get("scrap", 0)))
+	d = migrate(d)
+	p.world_seed = _safe_int(d.get("world_seed", p.world_seed))
+	p.shells = maxi(0, _safe_int(d.get("shells", 0)))
+	p.scrap = maxi(0, _safe_int(d.get("scrap", 0)))
 	p.objectives_done = _arr(d, "objectives_done")
 	p.decor = _arr(d, "decor")
 	for v: Variant in _arr(d, "valves"):
-		if not p.valves.has(int(v)):
-			p.valves.append(int(v))
+		if _is_number(v) and _safe_int(v) >= 0 and _safe_int(v) < WorldModel.VALVES.size() and not p.valves.has(_safe_int(v)):
+			p.valves.append(_safe_int(v))
 	var gadgets_d: Variant = d.get("gadgets", {})
 	if gadgets_d is Dictionary:
 		for k: String in p.gadgets:
-			p.gadgets[k] = bool(gadgets_d.get(k, false))
+			p.gadgets[k] = gadgets_d.get(k, false) == true
 	_merge_ints(p.items, d.get("items", {}))
 	for b: Variant in _arr(d, "beacons"):
-		if b is Array and b.size() == 2:
-			p.beacons.append([int(b[0]), int(b[1])])
+		if b is Array and b.size() == 2 and _is_number(b[0]) and _is_number(b[1]) and WorldModel.in_bounds(_safe_int(b[0]), _safe_int(b[1])):
+			p.add_beacon(Vector2i(_safe_int(b[0]), _safe_int(b[1])))
 	_merge_ints(p.levels, d.get("levels", {}))
 	for k: String in p.levels:
 		p.levels[k] = clampi(p.levels[k], 1, MAX_LEVEL)
@@ -572,14 +573,10 @@ static func from_dict(d: Dictionary) -> Progress:
 	p.humor_pending = _arr(d, "humor_pending")
 	var visits: Variant = d.get("goal_ready_visits", {})
 	if visits is Dictionary:
-		p.goal_ready_visits = visits
+		for key: Variant in visits:
+			if key is String:
+				p.goal_ready_visits[key] = maxi(0, _safe_int(visits[key]))
 	var idle_d: Variant = d.get("idle", {})
-	if int(d.get("schema_version", 1)) < 2:
-		var old: Variant = d.get("net", {})
-		if old is Dictionary:
-			var migrated: Dictionary = old.duplicate()
-			migrated["level"] = 1 + int(old.get("capacity_level", 0)) + int(old.get("efficiency_level", 0)) if old.get("unlocked", false) else 0
-			idle_d = {"net": migrated}
 	if idle_d is Dictionary:
 		for definition: Dictionary in idle_defs():
 			var saved: Variant = idle_d.get(definition.id, {})
@@ -588,34 +585,54 @@ static func from_dict(d: Dictionary) -> Progress:
 			var state := p._idle_state(definition.id)
 			for k: String in state:
 				if saved.has(k):
-					state[k] = bool(saved[k]) if k == "unlocked" else maxi(0, int(saved[k]))
-			state.level = clampi(int(state.level), 1, int(definition.max_level)) if state.unlocked else 0
-			state.stored = mini(int(state.stored), p.idle_capacity(definition.id)) if state.unlocked else 0
-			state.remainder = mini(int(state.remainder), p.idle_seconds(definition.id) - 1)
+					state[k] = (saved[k] == true) if k == "unlocked" else maxi(0, _safe_int(saved[k]))
+			state.level = clampi(_safe_int(state.level), 1, _safe_int(definition.max_level)) if state.unlocked else 0
+			state.stored = mini(_safe_int(state.stored), p.idle_capacity(definition.id)) if state.unlocked else 0
+			state.remainder = mini(_safe_int(state.remainder), p.idle_seconds(definition.id) - 1)
 	var prefs_d: Variant = d.get("prefs", {})
 	if prefs_d is Dictionary:
 		for k: String in p.prefs:
 			if prefs_d.has(k):
-				p.prefs[k] = bool(prefs_d[k])
+				p.prefs[k] = prefs_d[k] if prefs_d[k] is bool else p.prefs[k]
 	var dailies_d: Variant = d.get("dailies", {})
-	if dailies_d is Dictionary and dailies_d.get("tasks", null) is Array:
-		p.dailies = dailies_d.duplicate(true)
-		for t: Dictionary in p.dailies.tasks:
-			t.progress = int(t.get("progress", 0))
-			t.claimed = bool(t.get("claimed", false))
+	if dailies_d is Dictionary:
+		p.dailies = {"date": _safe_string(dailies_d.get("date", "")), "max_date": _safe_string(dailies_d.get("max_date", "")), "tasks": [], "history": {}}
+		var tasks: Variant = dailies_d.get("tasks", [])
+		if tasks is Array:
+			for t: Variant in tasks:
+				if not t is Dictionary or not t.get("id") is String:
+					continue
+				var definition := Dailies.def(t.id)
+				if definition.is_empty() or p.dailies.tasks.any(func(existing: Dictionary) -> bool: return existing.id == t.id):
+					continue
+				p.dailies.tasks.append({"id": t.id, "progress": clampi(_safe_int(t.get("progress", 0)), 0, int(definition.target)), "claimed": t.get("claimed", false) == true})
+		var history: Variant = dailies_d.get("history", {})
+		if history is Dictionary:
+			for key: Variant in history:
+				if key is String:
+					p.dailies.history[key] = clampi(_safe_int(history[key]), 0, Dailies.COUNT)
 	var ach_d: Variant = d.get("achievements", {})
 	if ach_d is Dictionary:
 		for k: String in ["unlocked", "pending_sync"]:
 			if ach_d.get(k, null) is Array:
-				p.achievements[k] = ach_d[k].duplicate()
+				p.achievements[k] = _strings(ach_d[k])
 	var dive_d: Variant = d.get("dive", null)
-	p.dive = dive_d if dive_d is Dictionary else null
+	p.dive = _safe_dive(dive_d)
 	return p
 
 
 static func _arr(d: Dictionary, key: String) -> Array:
 	var v: Variant = d.get(key, [])
-	return v.duplicate(true) if v is Array else []
+	if key == "journal":
+		var entries: Array = []
+		if v is Array:
+			for entry: Variant in v:
+				if entry is Dictionary and entry.get("id") is String and entry.get("title") is String and entry.get("text") is String:
+					entries.append(entry.duplicate())
+		return entries
+	if key in ["valves", "beacons"]:
+		return v.duplicate(true) if v is Array else []
+	return _strings(v)
 
 
 static func _merge_ints(target: Dictionary, source: Variant) -> void:
@@ -623,4 +640,62 @@ static func _merge_ints(target: Dictionary, source: Variant) -> void:
 		return
 	for k: String in target:
 		if source.has(k):
-			target[k] = int(source[k])
+			target[k] = _safe_int(source[k])
+
+
+## One explicit function per schema step keeps future migrations independent.
+static func migrate(source: Dictionary) -> Dictionary:
+	var data := source.duplicate(true)
+	if _safe_int(data.get("schema_version", 1), 1) == 1:
+		_migrate_v1(data)
+	return data
+
+
+static func _migrate_v1(data: Dictionary) -> void:
+	var old: Variant = data.get("net", {})
+	if old is Dictionary:
+		var migrated: Dictionary = old.duplicate()
+		migrated["level"] = 1 + _safe_int(old.get("capacity_level", 0)) + _safe_int(old.get("efficiency_level", 0)) if old.get("unlocked", false) == true else 0
+		data["idle"] = {"net": migrated}
+	data["schema_version"] = 2
+
+
+static func _is_number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
+
+static func _safe_int(value: Variant, fallback: int = 0) -> int:
+	return clampi(int(value), 0, 2147483647) if _is_number(value) else fallback
+
+
+static func _safe_string(value: Variant) -> String:
+	return value if value is String else ""
+
+
+static func _strings(value: Variant) -> Array:
+	var result: Array = []
+	if value is Array:
+		for entry: Variant in value:
+			if entry is String and not result.has(entry):
+				result.append(entry)
+	return result
+
+
+static func _safe_dive(value: Variant) -> Variant:
+	if not value is Dictionary:
+		return null
+	for key: String in ["x", "y", "oxygen", "crab_phase", "max_depth", "elapsed"]:
+		if value.has(key) and not _is_number(value[key]):
+			return null
+	var result: Dictionary = value.duplicate(true)
+	result["facing"] = str(value.get("facing", "right")) if value.get("facing", "right") in ["left", "right", "up", "down"] else "right"
+	result["cargo"] = []
+	if value.get("cargo") is Array:
+		for item: Variant in value.cargo:
+			if not item is Dictionary or not item.get("kind") is String:
+				continue
+			var clean := {"kind": item.kind, "value": _safe_int(item.get("value", 0))}
+			for key: String in ["id", "name", "text"]:
+				clean[key] = _safe_string(item.get(key, ""))
+			result.cargo.append(clean)
+	return result

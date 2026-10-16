@@ -18,7 +18,7 @@ static func save(data: Dictionary, path: String = PRIMARY) -> bool:
 	f.close()
 	if _read_valid(temp).is_empty():
 		return false
-	if FileAccess.file_exists(path):
+	if not _read_valid(path).is_empty():
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(backup))
 	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(temp), ProjectSettings.globalize_path(path))
 	return err == OK
@@ -48,5 +48,8 @@ static func _read_valid(path: String) -> Dictionary:
 		return {}
 	var parsed: Variant = json.data
 	if not parsed is Dictionary or not parsed.has("schema_version"):
+		return {}
+	var version: Variant = parsed.schema_version
+	if not Progress._is_number(version) or float(version) != floor(float(version)) or int(version) < 1 or int(version) > Progress.SCHEMA_VERSION:
 		return {}
 	return parsed

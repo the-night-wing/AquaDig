@@ -580,11 +580,13 @@ func modified_to_array() -> Array:
 
 func apply_modified(entries: Array) -> void:
 	for e: Variant in entries:
-		if e is Array and e.size() == 2:
+		if e is Array and e.size() == 2 and Progress._is_number(e[0]) and Progress._is_number(e[1]):
 			var i := int(e[0])
 			if i < 0 or i >= WIDTH * HEIGHT:
 				continue
 			var m := int(e[1])
+			if not INFO.has(m):
+				continue
 			var ci := (i / WIDTH) / CHUNK
 			modified[i] = m
 			if not _mods_by_chunk.has(ci):

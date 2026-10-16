@@ -17,7 +17,15 @@ Defaults chosen where the spec (`03_…Implementation_Plan.md`) left a choice op
 | Backgrounding | Pause on Android pause / Back / focus loss (focus loss only on mobile; desktop alt-tab doesn't pause) | Prevents oxygen loss off-screen without annoying desktop users |
 | Story time | Milestones only, with no calendar days. The daily board uses the real local date and is fully optional | Spec §5 |
 | Roof requirement | 1600 shells + **8 scrap** from the sunken ferry and old shipping lanes | Spec chapter table |
-| Scrap | A building material: banked, not sold | Spec: "roof/workshop materials" |
+| Scrap | Banked building/upgrade material; explicit sale for 5 shells in the Store | Spec: "roof/workshop materials" |
 | Creatures | Pufferfish: proximity → telegraphed inflate → blocks a 3×3 area and pricks with a cooldown → deflates once left alone. Eel: rest → spark telegraph → zap within 3.2 tiles **only with line of sight** | Distinct counterplay per spec §8 (wait/route around; hide behind rock) |
 | Objectives / dailies / achievements | All fed by one `Game.game_event()` router. Achievements are derived from state and lifetime counters | Spec §11–12 idempotency |
 | Monetization | None | Spec §18: only after fun and retention are validated |
+
+| Ocean depth | 32×4000 tiles, about 8 km; deterministic 64-row chunks with sparse saved overrides | Owner requested near-endless but finite exploration |
+| Chapter floors | Bedrock rows 600/1200/2000/3000 break with bombs; side walls and machine walls remain protected | Owner request; long-term chapter gates |
+| Deep travel | Cable beacons and Winch provide safe return and next-dive starting points; Lift Bag and air canisters remain optional | Makes multi-hour descent achievable without repeating the whole journey |
+| Idle Harbor | Five generators rather than the spec's one net, six upgrades, capped 6 h accrual | Owner requested idle nets/catchers that catch scrap |
+| Harbor unlocks | Data requirements: first sale for net, lamp for Crab Catcher, ferry discovery for Magnet | Progression gates are shared between UI and domain rules |
+| Save compatibility | One migration per schema step; sanitize partial data, reject future schemas, never back up a corrupt primary | Avoid lost catches, unsafe typed-array loops and destroyed backups |
+| Calendar direction | Optional dated family events with small rewards, never penalties or required attendance | Owner selected this design on 2026-10-16 |

@@ -13,7 +13,7 @@ func _init() -> void:
 		"test_bedrock_never_breaks", "test_oxygen_only_underwater", "test_rescue_on_empty_oxygen",
 		"test_full_cargo_blocks_ore", "test_treasure_once", "test_frame_rate_independent_drilling",
 		"test_crab_damage_cooldown", "test_upgrades", "test_sell_once", "test_goals",
-		"test_idle_harbor", "test_idle_migration", "test_net_offline_math", "test_net_clock_backwards", "test_save_roundtrip_and_backup",
+		"test_save_fuzz", "test_idle_harbor", "test_idle_migration", "test_net_offline_math", "test_net_clock_backwards", "test_save_roundtrip_and_backup",
 		"test_humor_chain_and_gentle_effects", "test_curio_goes_to_cargo",
 		"test_wreck_and_scrap", "test_roof_needs_scrap", "test_puffer_blocks_then_calms",
 		"test_eel_zap_needs_line_of_sight", "test_eel_cooldown_and_pass", "test_objectives_once",
@@ -809,3 +809,37 @@ func test_idle_migration() -> void:
 	check(int(p.to_dict().schema_version) == 2 and p.to_dict().has("idle"), "schema v2 serializes idle")
 	var locked := Progress.from_dict({"schema_version": 1, "net": {"unlocked": false}})
 	check(not locked.net.unlocked and locked.net.level == 0, "locked legacy net stays locked")
+
+
+func test_save_fuzz() -> void:
+	var bad_values: Array = [null, false, "bad", [], {}, [1, null], {"bad": []}, -42, 1.0e30]
+	var base := Progress.new().to_dict()
+	for key: String in base:
+		for value: Variant in bad_values:
+			var data := base.duplicate(true)
+			data[key] = value
+			var p := Progress.from_dict(data)
+			check(p != null and p.shells >= 0 and p.scrap >= 0, "wrong type safe for " + key)
+	var nested := Progress.from_dict({"schema_version": 2, "levels": {"drill": {}}, "idle": {"net": {"unlocked": true, "level": [], "stored": -2, "remainder": {}}}, "dailies": {"tasks": [null, 5, {}, {"id": "rock_20", "progress": []}], "history": {"2026-10-16": []}}, "journal": [null, {}, {"id": "ok", "title": "Valid", "text": "Memory"}], "beacons": [null, [[], {}], [16, 40]], "dive": {"oxygen": {}}})
+	check(nested.levels.drill == 1 and nested.net.level == 1 and nested.net.stored == 0, "nested values clamp safely")
+	check(nested.journal.size() == 1 and nested.beacons == [[16, 40]] and nested.dive == null, "invalid records discarded")
+	check(nested.dailies.tasks.size() == 1 and nested.dailies.tasks[0].progress == 0, "malformed daily tasks filtered")
+	var w := WorldModel.new()
+	w.apply_modified([null, [[], {}], [10, 999], [300, 0]])
+	check(w.modified.size() == 1, "malformed tile modifications skipped")
+	var path := "user://test_fuzz_save.json"
+	SaveService.delete_all(path)
+	var healthy := Progress.new().to_dict()
+	healthy.shells = 42
+	SaveService.save(healthy, path)
+	SaveService.save(healthy, path)
+	for invalid: Variant in [{"schema_version": []}, {"schema_version": 999}, {"schema_version": 1.5}, []]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(JSON.stringify(invalid))
+		file.close()
+		check(int(SaveService.load_data(path).get("shells", 0)) == 42, "invalid schema uses validated backup")
+	# A save made after primary corruption must not replace the good backup with it.
+	SaveService.save(healthy, path)
+	var backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(path.get_basename() + ".backup.json"))
+	check(backup is Dictionary and int(backup.get("shells", 0)) == 42, "good backup survives corrupt-primary overwrite")
+	SaveService.delete_all(path)

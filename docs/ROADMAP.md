@@ -68,7 +68,7 @@ Rough income at max level before storage caps (worth checking against active div
 
 **Done when:** tests pass, a screenshot shows the Harbor panel and the dock drawing, and `BALANCE_NOTES.md` has the per-generator table.
 
-## M2 — Hardening and docs
+## M2 — Hardening and docs ✅
 
 - Save fuzzing: partial, corrupt and wrong-type dictionaries load safely or fall back to the backup. Add a small
   migration helper so later schema bumps are one function each.
@@ -161,3 +161,7 @@ phone, keys or push approval. M7 comes after real playtests.
   Live godot-ai check confirmed the Harbor panel with all five generators built and 33 stored units.
 - M5 owner decision: optional dated family events with small rewards. Proceed without further questions.
 - M3 pacing delegated to the available cheaper Luna model, following the roadmap's model rule.
+
+- M2 implemented: schema migration helper, wrong-type sanitization, future-version rejection and backup preservation;
+  745 checks pass. Desktop benchmark: 210 ms deep chunk generation, 6.36–6.90 ms/window frame wall time,
+  505 KB save after 20,892 modified tiles. README, balance notes and design decisions updated.
