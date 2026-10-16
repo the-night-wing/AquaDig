@@ -41,7 +41,7 @@ static func refresh(p: Progress, date_key: String) -> bool:
 	while tasks.size() < COUNT and not eligible.is_empty():
 		var d: Dictionary = eligible.pop_at(rng.randi_range(0, eligible.size() - 1))
 		tasks.append({"id": d.id, "progress": 0, "claimed": false})
-	p.dailies = {"date": date_key, "max_date": date_key, "tasks": tasks}
+	p.dailies = {"date": date_key, "max_date": date_key, "tasks": tasks, "history": b.get("history", {})}
 	return true
 
 
@@ -69,6 +69,7 @@ static func claim(p: Progress, id: String) -> int:
 		if int(t.progress) < int(d.get("target", 1)):
 			return 0
 		t.claimed = true
+		_stamp(p, str(p.dailies.get("date", "")))
 		var reward := int(d.get("reward", 0))
 		p.shells += reward
 		p.stats.earned_objectives += reward
@@ -84,3 +85,21 @@ static func _matches(d: Dictionary, data: Dictionary) -> bool:
 	if d.has("min_depth") and int(data.get("depth", 0)) < int(d.min_depth):
 		return false
 	return true
+
+
+## Calendar stamps: how many board tasks were claimed on each date (last ~6 weeks).
+## Purely a keepsake; an empty day is just an empty day.
+static func _stamp(p: Progress, date_key: String) -> void:
+	if date_key == "":
+		return
+	var hist: Dictionary = p.dailies.get("history", {})
+	hist[date_key] = int(hist.get(date_key, 0)) + 1
+	var keys := hist.keys()
+	keys.sort()
+	while keys.size() > 42:
+		hist.erase(keys.pop_front())
+	p.dailies["history"] = hist
+
+
+static func stamps(p: Progress, date_key: String) -> int:
+	return int(p.dailies.get("history", {}).get(date_key, 0))

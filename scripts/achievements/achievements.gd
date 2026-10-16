@@ -16,6 +16,8 @@ static func progress_of(p: Progress, a: Dictionary) -> Vector2i:
 		return Vector2i(int(p.stats.get(a.stat, 0)), int(a.min))
 	if a.has("net_lifetime"):
 		return Vector2i(int(p.net.lifetime), int(a.net_lifetime))
+	if a.has("decor"):
+		return Vector2i(p.decor.size(), int(a.decor))
 	if a.has("discoveries"):
 		return Vector2i(p.discoveries.size(), int(a.discoveries))
 	if a.has("goal"):

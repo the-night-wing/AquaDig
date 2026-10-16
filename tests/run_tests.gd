@@ -19,7 +19,7 @@ func _init() -> void:
 		"test_eel_zap_needs_line_of_sight", "test_eel_cooldown_and_pass", "test_objectives_once",
 		"test_dailies_date_and_claims", "test_dailies_clock_rollback", "test_achievements_state_and_sync",
 		"test_grotto_world", "test_jelly_sting_cooldown", "test_sonar_gadget", "test_lift_bag",
-		"test_deep_quiet_machine",
+		"test_deep_quiet_machine", "test_decorations", "test_calendar_stamps",
 	]:
 		_current = t
 		call(t)
@@ -602,3 +602,33 @@ func test_deep_quiet_machine() -> void:
 	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
 	check(r.valves.size() == 3 and r.valves.has(0), "valves persist as ints")
 	check(Objectives.handle(r, "valve", {"count": 3, "total": 3}).size() >= 1, "valve objectives pay")
+
+
+func test_decorations() -> void:
+	var p := Progress.new()
+	check(not p.buy_decor("cactus"), "can't buy without shells")
+	p.shells = 100
+	check(p.buy_decor("cactus") and p.shells == 60, "cactus costs 40")
+	check(not p.buy_decor("cactus") and p.shells == 60, "decor bought once")
+	check(not p.buy_decor("nope"), "unknown decor rejected")
+	check(p.has_flag("decor_cactus"), "decor sets a flag for humor")
+	check(p.goal_state("lamp") == "active", "decor doesn't touch story goals")
+	var keys: Array = []
+	for a: Dictionary in Achievements.check(p):
+		keys.append(a.key)
+	check(keys.has("first_decor"), "first decoration achievement")
+	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(r.decor == ["cactus"], "decor persists")
+
+
+func test_calendar_stamps() -> void:
+	var p := Progress.new()
+	Dailies.refresh(p, "2026-10-16")
+	p.dailies.tasks = [{"id": "ore_10", "progress": 10, "claimed": false}]
+	Dailies.claim(p, "ore_10")
+	check(Dailies.stamps(p, "2026-10-16") == 1, "claim stamps today")
+	check(Dailies.stamps(p, "2026-10-15") == 0, "other days blank")
+	Dailies.refresh(p, "2026-10-17")
+	check(Dailies.stamps(p, "2026-10-16") == 1, "stamps survive the next day's board")
+	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(Dailies.stamps(r, "2026-10-16") == 1, "stamps survive reload")

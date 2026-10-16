@@ -66,6 +66,7 @@ func _ready() -> void:
 	_painter.custom_minimum_size = Vector2(0, 300)
 	_painter.mouse_filter = Control.MOUSE_FILTER_STOP
 	_painter.character_tapped.connect(_talk_to)
+	_painter.calendar_tapped.connect(_open_calendar)
 	frame.add_child(_painter)
 
 	_hint_label = UiKit.label("", 18, UiKit.TEXT, true)
@@ -83,7 +84,7 @@ func _ready() -> void:
 	col.add_child(grid)
 	var buttons := [
 		["Family", _open_goals], ["Workshop", _open_workshop], ["Net", _open_net], ["Board", _open_board],
-		["Scrapbook", _open_scrapbook], ["Trophies", _open_trophies], ["Talk", func() -> void: _talk_to("")], ["Settings", _open_settings],
+		["Scrapbook", _open_scrapbook], ["Trophies", _open_trophies], ["Calendar", _open_calendar], ["Settings", _open_settings],
 	]
 	for b: Array in buttons:
 		var btn := UiKit.secondary(UiKit.button(b[0], b[1], 52))
@@ -159,7 +160,7 @@ func _what_next() -> String:
 		return "Rumor says a crab guards something shiny around 38 m, to the east."
 	if g.is_empty():
 		return "Dive for fun. Find odd things. Bring home stories."
-	return "Dive for shells. Next goal: %s." % g.title
+	return "Dive for shells. Next goal: %s. (Tap the family to chat, or the wall calendar to plan.)" % g.title
 
 
 func _requirement_text(g: Dictionary) -> String:
@@ -327,7 +328,43 @@ func _open_goals() -> void:
 		give.disabled = state != "ready"
 		v.add_child(give)
 	box.add_child(UiKit.label("No deadlines. The family is happy to wait — and happier when you visit.", 15, UiKit.MUTED, true))
+	box.add_child(UiKit.secondary(UiKit.button("Decorate the house (%d/%d)" % [p.decor.size(), Content.decorations().size()], _open_decor, 48)))
 	_close_row(box)
+
+
+func _open_decor() -> void:
+	var box := _open("Home Touches")
+	var p := Game.progress
+	box.add_child(UiKit.label("Optional little things for the house. They don't count toward the story, just toward the mood.", 15, UiKit.MUTED, true))
+	for d: Dictionary in Content.decorations():
+		var owned := p.decor.has(d.id)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		box.add_child(row)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(v)
+		v.add_child(UiKit.label(d.name, 18, UiKit.GOOD if owned else UiKit.ACCENT))
+		v.add_child(UiKit.label(d.desc, 14, UiKit.TEXT, true))
+		var id: String = d.id
+		var b := UiKit.button("Home" if owned else "%d" % int(d.cost), func() -> void:
+			if Game.progress.buy_decor(id):
+				Sfx.play("buy")
+				var notices := Game.check_achievements()
+				Game.save_game()
+				Game.notify_changed()
+				_painter.bounce("Pip")
+				_painter.bounce("Luma")
+				if not notices.is_empty():
+					Game.home_queue.append({"title": "Progress", "lines": notices})
+					_close_modal()
+					_play_next_scene()
+				else:
+					_open_decor(), 46)
+		b.custom_minimum_size.x = 80
+		b.disabled = owned or p.shells < int(d.cost)
+		row.add_child(b)
+	box.add_child(UiKit.secondary(UiKit.button("Back to Family Goals", _open_goals, 46)))
 
 
 func _open_workshop() -> void:
@@ -496,6 +533,105 @@ func _open_board() -> void:
 	if p.dailies.get("tasks", []).is_empty():
 		box.add_child(UiKit.label("The board is empty today. Nori is 'between ideas'.", 17, UiKit.TEXT, true))
 	_close_row(box)
+
+
+const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+## The Family Calendar: this month (stamps for finished board jobs; blank days
+## are fine), the goal pinned to it (no deadline), today's jobs, recent memories.
+func _open_calendar() -> void:
+	Game.refresh_dailies()
+	var p := Game.progress
+	var today: String = Game.time.local_date_key()
+	var parts := today.split("-")
+	var year := int(parts[0])
+	var month := int(parts[1])
+	var box := _open("Family Calendar")
+	box.add_child(_centered(UiKit.label("%s %d" % [MONTHS[month - 1], year], 22, UiKit.TEXT)))
+
+	var first_unix := int(Time.get_unix_time_from_datetime_string("%04d-%02d-01" % [year, month]))
+	var first_wd: int = Time.get_datetime_dict_from_unix_time(first_unix).weekday  # 0 = Sunday
+	var offset := (first_wd + 6) % 7  # Monday-first grid
+	var days := 28
+	while days < 31 and Time.get_datetime_dict_from_unix_time(first_unix + days * 86400).month == month:
+		days += 1
+
+	var grid := GridContainer.new()
+	grid.columns = 7
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	box.add_child(grid)
+	for wd in ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]:
+		var h := UiKit.label(wd, 14, UiKit.MUTED)
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		h.custom_minimum_size = Vector2(58, 0)
+		grid.add_child(h)
+	for i in offset:
+		grid.add_child(Control.new())
+	for day in range(1, days + 1):
+		var key := "%04d-%02d-%02d" % [year, month, day]
+		var stamped := Dailies.stamps(p, key)
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(58, 40)
+		var bg := Color("f4ecd8") if key != today else Color("ffe08a")
+		var sb := UiKit.panel_box(bg, 6)
+		sb.border_color = Color("c9b48a") if key != today else UiKit.ACCENT_DARK
+		sb.content_margin_left = 4
+		sb.content_margin_right = 4
+		sb.content_margin_top = 2
+		sb.content_margin_bottom = 2
+		cell.add_theme_stylebox_override("panel", sb)
+		var l := UiKit.label(str(day) + ("  *" if stamped > 0 else ""), 15, Color("2b1d14") if stamped == 0 else Color("b8452a"))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cell.add_child(l)
+		grid.add_child(cell)
+	box.add_child(UiKit.label("*  = a Harbor Board job done that day. Blank days are fine. Nobody's counting.", 13, UiKit.MUTED, true))
+
+	var g := p.current_goal()
+	if not g.is_empty():
+		box.add_child(UiKit.label("Pinned: %s (%s)" % [g.title, g.chapter], 18, UiKit.ACCENT))
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size = Vector2(0, 14)
+		bar.show_percentage = false
+		bar.max_value = float(g.cost)
+		bar.value = minf(p.shells, float(g.cost))
+		box.add_child(bar)
+		var req := _requirement_text(g)
+		box.add_child(UiKit.label("%d / %d shells%s. No deadline: it's a plan, not a bill." % [mini(p.shells, int(g.cost)), int(g.cost), ("  ·  " + req) if req != "" else ""], 14, UiKit.TEXT, true))
+	else:
+		box.add_child(UiKit.label("Every family goal done. The calendar just has doodles now.", 16, UiKit.GOOD, true))
+
+	var today_line: PackedStringArray = []
+	for t: Dictionary in p.dailies.get("tasks", []):
+		var d := Dailies.def(t.id)
+		if not d.is_empty():
+			today_line.append("%s %s (%d/%d)" % ["[done]" if t.claimed else "-", d.title, mini(int(t.progress), int(d.target)), int(d.target)])
+	box.add_child(UiKit.label("Today on the Harbor Board", 17, UiKit.ACCENT))
+	box.add_child(UiKit.label("\n".join(today_line) if not today_line.is_empty() else "Nothing pinned today.", 14, UiKit.TEXT, true))
+
+	if not p.journal.is_empty():
+		box.add_child(UiKit.label("Recent memories", 17, UiKit.ACCENT))
+		var mem: PackedStringArray = []
+		for i in range(p.journal.size() - 1, maxi(-1, p.journal.size() - 4), -1):
+			mem.append("Memory %d: %s" % [i + 1, p.journal[i].get("title", "")])
+		box.add_child(UiKit.label("\n".join(mem), 14, UiKit.TEXT, true))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	for b: Array in [["Harbor Board", _open_board], ["Family Goals", _open_goals], ["Close", _close_modal]]:
+		var btn := UiKit.secondary(UiKit.button(b[0], b[1], 46))
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_size_override("font_size", 16)
+		row.add_child(btn)
+
+
+func _centered(c: Control) -> Control:
+	if c is Label:
+		(c as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return c
 
 
 func _open_trophies() -> void:

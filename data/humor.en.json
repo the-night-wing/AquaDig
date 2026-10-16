@@ -209,6 +209,22 @@
 			]
 		},
 		{
+			"id": "aquarium_coup",
+			"requires_flag": "decor_aquarium",
+			"lines": [
+				{"speaker": "Pip", "text": "The aquarium fish staged a coup while you were down there."},
+				{"speaker": "Pip", "text": "I negotiated. They want a castle and for the tiny Teakettle model to stop 'looking at them like that'."}
+			]
+		},
+		{
+			"id": "disco_tuesday",
+			"requires_flag": "decor_disco_ball",
+			"lines": [
+				{"speaker": "Luma", "text": "It's Tuesday. The disco ball turned itself on. I didn't touch it."},
+				{"speaker": "Luma", "text": "I danced a little. Don't make it a thing. ...The hamsters saw. It's a thing."}
+			]
+		},
+		{
 			"id": "hamster_update",
 			"requires_flag": "hamsters",
 			"lines": [

@@ -24,6 +24,8 @@ var scrap := 0
 var objectives_done: Array = []
 ## Deep Quiet machine valves turned (indices into WorldModel.VALVES).
 var valves: Array = []
+## Optional home decorations owned (ids from data/decorations.json).
+var decor: Array = []
 ## One-time gadgets bought at the workshop.
 var gadgets := {"sonar": false, "lift_bag": false}
 var levels := {"drill": 1, "oxygen": 1, "cargo": 1}
@@ -94,6 +96,18 @@ func buy_gadget(key: String) -> bool:
 	stats.spent_gear += cost
 	stats.upgrades += 1
 	gadgets[key] = true
+	return true
+
+
+## Optional home decoration: independent of the story goals, bought once.
+func buy_decor(id: String) -> bool:
+	var item := Content.decoration(id)
+	if item.is_empty() or decor.has(id) or shells < int(item.cost):
+		return false
+	shells -= int(item.cost)
+	stats.spent_family += int(item.cost)
+	decor.append(id)
+	set_flag("decor_" + id)
 	return true
 
 
@@ -288,6 +302,7 @@ func to_dict() -> Dictionary:
 		"scrap": scrap,
 		"objectives_done": objectives_done.duplicate(),
 		"valves": valves.duplicate(),
+		"decor": decor.duplicate(),
 		"gadgets": gadgets.duplicate(),
 		"levels": levels.duplicate(),
 		"stats": stats.duplicate(),
@@ -316,6 +331,7 @@ static func from_dict(d: Dictionary) -> Progress:
 	p.shells = maxi(0, int(d.get("shells", 0)))
 	p.scrap = maxi(0, int(d.get("scrap", 0)))
 	p.objectives_done = _arr(d, "objectives_done")
+	p.decor = _arr(d, "decor")
 	for v: Variant in _arr(d, "valves"):
 		if not p.valves.has(int(v)):
 			p.valves.append(int(v))

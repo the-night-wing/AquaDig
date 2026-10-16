@@ -3,6 +3,9 @@ extends Control
 ## flags change something visible. Design space is 540x500, scaled to fit.
 
 signal character_tapped(who: String)
+signal calendar_tapped
+
+const CALENDAR_RECT := Rect2(306, 50, 44, 40)
 
 const DESIGN := Vector2(540, 500)
 
@@ -33,6 +36,10 @@ func bounce(who: String) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var p: Vector2 = (event.position - _offset) / _scale
+		if CALENDAR_RECT.grow(6).has_point(p):
+			calendar_tapped.emit()
+			accept_event()
+			return
 		for who: String in CHAR_POS:
 			if p.distance_to(CHAR_POS[who] + Vector2(0, -20)) < 46.0:
 				bounce(who)
@@ -61,8 +68,11 @@ func _draw() -> void:
 	_draw_desk()
 	_draw_table()
 	_draw_extras()
+	_draw_decor()
+	_draw_wall_calendar()
 	_draw_family()
 	_draw_roof()
+	_draw_disco()
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -284,3 +294,99 @@ func _draw_roof() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(188, 410), Vector2(224, 410), Vector2(220, 446), Vector2(192, 446)]), Color("8a99a6"))
 		for i in 3:
 			draw_circle(Vector2(196 + i * 10, 400 - (i % 2) * 6), 6, [Color("e05a7a"), Color("ffd166"), Color("9b59b6")][i])
+
+
+func has_decor(id: String) -> bool:
+	return progress != null and progress.decor.has(id)
+
+
+## Optional decorations bought in "Home Touches".
+func _draw_decor() -> void:
+	var o := Paint.OUTLINE
+	if has_decor("photo_wall"):
+		var frames := [[Rect2(198, 52, 30, 24), Color("f2a65a")], [Rect2(200, 82, 24, 30), Color("9aa8b8")], [Rect2(160, 186, 30, 22), Color("c7b299")]]
+		for fr: Array in frames:
+			var r: Rect2 = fr[0]
+			draw_rect(r, Color("6b4128"))
+			draw_rect(r.grow(-3), Color("f4e3c1"))
+			draw_circle(r.get_center(), 5, fr[1])
+		# Grandpa with the old pointy drill: a stern face and a tiny triangle.
+		var g: Rect2 = frames[2][0]
+		draw_colored_polygon(PackedVector2Array([g.get_center() + Vector2(6, 0), g.get_center() + Vector2(13, -2), g.get_center() + Vector2(6, -5)]), Color("5b6b73"))
+	if has_decor("poster"):
+		var r := Rect2(212, 214, 40, 52)
+		draw_rect(r, Color("e8f0f2"))
+		draw_rect(r, Color("6c7a89"), false, 2.0)
+		# Upside-down "hang in there" cat: branch at the bottom, cat dangling up.
+		draw_line(Vector2(216, 258), Vector2(248, 256), Color("6b4128"), 3.0)
+		draw_line(Vector2(232, 257), Vector2(232, 244), Color("f2a65a"), 2.0)
+		draw_circle(Vector2(232, 236), 7, Color("f2a65a"))
+		draw_colored_polygon(PackedVector2Array([Vector2(226, 231), Vector2(228, 224), Vector2(231, 230)]), Color("f2a65a"))
+		draw_colored_polygon(PackedVector2Array([Vector2(238, 231), Vector2(236, 224), Vector2(233, 230)]), Color("f2a65a"))
+		draw_string(ThemeDB.fallback_font, Vector2(216, 224), "ereht ni", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, o)
+	if has_decor("cactus"):
+		draw_rect(Rect2(186, 280, 12, 10), Color("b85c38"))
+		Paint.ellipse(self, Vector2(192, 270), Vector2(4, 10), Color("5c9e5a"), 0.0, 1.2)
+		Paint.ellipse(self, Vector2(197, 268), Vector2(2.5, 5), Color("5c9e5a"), 0.4, 1.0)
+		draw_circle(Vector2(192, 260), 2, Color("ff8fb1"))
+	if has_decor("record_player"):
+		draw_rect(Rect2(358, 316, 30, 14), Color("8b5a3c"))
+		var spin := _t * 3.0
+		draw_circle(Vector2(373, 316), 10, Color("1f1f24"))
+		draw_circle(Vector2(373, 316), 3, Color("d9534f"))
+		draw_line(Vector2(373, 316) + Vector2(cos(spin), sin(spin) * 0.4) * 8, Vector2(373, 316) + Vector2(cos(spin), sin(spin) * 0.4) * 9.5, Color(1, 1, 1, 0.6), 1.5)
+		for k in 2:
+			var nt := fmod(_t * 0.6 + k * 0.5, 1.0)
+			var np := Vector2(380 + k * 8 + sin(nt * 6.0) * 4, 300 - nt * 40)
+			draw_circle(np, 2.5, Color(0.2, 0.15, 0.1, 1.0 - nt))
+			draw_line(np + Vector2(2, 0), np + Vector2(2, -7), Color(0.2, 0.15, 0.1, 1.0 - nt), 1.2)
+	if has_decor("cat_tree"):
+		draw_rect(Rect2(512, 236, 10, 140), Color("c9a77c"))
+		for lvl in 3:
+			draw_rect(Rect2(498, 236 + lvl * 50, 38, 8), Color("8b5a3c"))
+		draw_rect(Rect2(500, 368, 34, 10), Color("7b6a8f"))
+		# A hamster has claimed the top platform.
+		if progress.has_flag("hamsters"):
+			Paint.ellipse(self, Vector2(517, 230), Vector2(6, 4.5), Color("e0a96d"))
+	if has_decor("aquarium"):
+		var r := Rect2(246, 462, 78, 34)
+		draw_rect(r, Color(0.45, 0.75, 0.9, 0.55))
+		draw_rect(Rect2(r.position.x, r.end.y - 6, r.size.x, 6), Color("c9aa73"))
+		draw_rect(r, Color("44525c"), false, 2.0)
+		for k in 3:
+			var fx := r.position.x + 10 + fmod(_t * (12 + k * 5) + k * 23.0, r.size.x - 20)
+			var fy := r.position.y + 10 + k * 7
+			Paint.ellipse(self, Vector2(fx, fy), Vector2(4, 2.5), [Color("ff8a65"), Color("ffd166"), Color("8fe3c0")][k])
+			draw_circle(Vector2(fx + 2, fy - 0.5), 0.8, Color.BLACK)
+		Paint.ellipse(self, Vector2(r.end.x - 16, r.end.y - 10), Vector2(7, 4), Color("f2c14e"), 0.0, 1.0)
+
+
+func _draw_disco() -> void:
+	if not has_decor("disco_ball"):
+		return
+	var c := Vector2(140, 64)
+	draw_line(Vector2(140, 40), c, Color("3a2a1a"), 1.5)
+	draw_circle(c, 11, Color("c9d6dc"))
+	for k in 6:
+		var a := _t * 1.5 + k
+		draw_rect(Rect2(c + Vector2(cos(a) * 6 - 2, sin(a * 1.3) * 6 - 2), Vector2(4, 4)), Color(1, 1, 1, 0.8))
+	for k in 8:
+		var a := _t * 0.7 + k * TAU / 8.0
+		var sp := c + Vector2(cos(a) * (120 + k * 20), absf(sin(a)) * 220 + 40)
+		draw_circle(sp, 3, Color.from_hsv(fmod(k * 0.13 + _t * 0.1, 1.0), 0.5, 1.0, 0.55))
+
+
+func _draw_wall_calendar() -> void:
+	var r := CALENDAR_RECT
+	draw_line(Vector2(r.get_center().x, r.position.y - 6), Vector2(r.get_center().x, r.position.y), Color("3a2a1a"), 1.5)
+	draw_rect(r, Color("f8f3e6"))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 9)), Color("d9534f"))
+	draw_rect(r, Color("8a7a60"), false, 1.5)
+	for row in 3:
+		for col in 5:
+			draw_rect(Rect2(r.position + Vector2(4 + col * 8, 13 + row * 9), Vector2(5, 5)), Color(0.5, 0.45, 0.4, 0.5))
+	# Today's square circled in red marker, with a little shell doodle.
+	var today := r.position + Vector2(4 + 3 * 8, 13 + 9) + Vector2(2.5, 2.5)
+	draw_arc(today, 5.5, 0, TAU, 12, Color("d9534f"), 1.5)
+	var pulse := 0.5 + 0.5 * sin(_t * 2.0)
+	draw_circle(r.position + Vector2(r.size.x - 5, 4), 2.5, Color(1, 1, 1, 0.5 + 0.5 * pulse))

@@ -1,0 +1,9 @@
+[
+	{"id": "cactus", "name": "Desk Cactus", "desc": "For Pip's desk. Cannot drown. Unlike some.", "cost": 40},
+	{"id": "poster", "name": "'Hang In There' Poster", "desc": "A cat dangling from a branch. Pip hung it upside down. It's 'art'.", "cost": 60},
+	{"id": "photo_wall", "name": "Family Photo Wall", "desc": "Includes Grandpa posing with the old pointy drill. Nobody smiles in that one.", "cost": 90},
+	{"id": "cat_tree", "name": "Scratching Tower", "desc": "Three levels of climbing. Pip claims it's 'for the hamsters'.", "cost": 150},
+	{"id": "aquarium", "name": "Aquarium", "desc": "Tiny fish and a tiny Teakettle model. The fish are judging you.", "cost": 180},
+	{"id": "record_player", "name": "Record Player", "desc": "Plays exactly one record: 'Sea Shanties for Nervous Cats'.", "cost": 220},
+	{"id": "disco_ball", "name": "Disco Ball", "desc": "For Tuesdays. Luma said no. Luma has been overruled by a vote of 1 to 1 and a hamster.", "cost": 300}
+]

@@ -28,6 +28,18 @@ static func goal(id: String) -> Dictionary:
 	return {}
 
 
+static func decorations() -> Array:
+	var data: Variant = load_json("res://data/decorations.json")
+	return data if data is Array else []
+
+
+static func decoration(id: String) -> Dictionary:
+	for d: Dictionary in decorations():
+		if d.get("id", "") == id:
+			return d
+	return {}
+
+
 static func humor() -> Dictionary:
 	var data: Variant = load_json("res://data/humor.en.json")
 	return data if data is Dictionary else {}
