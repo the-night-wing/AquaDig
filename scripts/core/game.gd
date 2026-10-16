@@ -15,7 +15,7 @@ var active_sim: DiveSim = null
 ## Scenes queued for the home screen: {"title": String, "lines": Array}.
 var home_queue: Array = []
 ## Store achievements adapter; the base class is a harmless offline no-op.
-var platform := PlatformAchievements.new()
+var platform: PlatformAchievements = AndroidPlayGames.new() if OS.get_name() == "Android" else PlatformAchievements.new()
 
 var _autosave := 0.0
 

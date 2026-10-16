@@ -11,9 +11,12 @@ config_version=5
 [application]
 
 config/name="AquaDig"
+config/description="A cat dad, a kettle-shaped submarine with a round drill, and a family to provide for."
+config/version="0.7.0"
 run/main_scene="res://scenes/main.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.0588, 0.1843, 0.2392, 1)
 config/icon="res://icon.svg"
 
 [autoload]

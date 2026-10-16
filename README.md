@@ -40,7 +40,7 @@ clock rollback), save/backup recovery, the humor event chains, pufferfish and ee
 | Polish (P6) | Procedural music loops for the harbor and the depths (toggle in Settings), floating "+18" pickup text, queued HUD notices, and a heartbeat below 15% oxygen. |
 | Save | `user://save.json`, written to a temp file first and backed up. Mined tunnels persist, and a dive in progress resumes paused. |
 
-Not yet: Android export/device testing and native platform services (P7).
+P7 prep is done: an app icon, boot splash, export presets (Android debug APK and Windows), a Play Games adapter skeleton, and release docs in `docs/`. Not yet: installing export templates, an on-device test, a signed AAB, and the real Play Games plugin. See [docs/ANDROID_RELEASE_CHECKLIST.md](docs/ANDROID_RELEASE_CHECKLIST.md).
 
 ## Layout
 
