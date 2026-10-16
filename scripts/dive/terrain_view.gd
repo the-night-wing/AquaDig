@@ -72,6 +72,30 @@ func _draw_tile(x: int, y: int, m: int, shade: float) -> void:
 				_gold(p, h)
 			elif m == WorldModel.Mat.CURIO:
 				_curio(c, h)
+		WorldModel.Mat.WRECK:
+			var wood := Color("7a5236").lerp(Color("5e3e28"), v).darkened(shade * 0.7)
+			draw_rect(r, wood)
+			for i in 3:
+				var py := p.y + 4 + i * 13
+				draw_line(Vector2(p.x, py + 11), Vector2(p.x + TS, py + 11), wood.darkened(0.35), 2.0)
+				draw_circle(Vector2(p.x + 6 + h * 4, py + 5), 1.6, Color("2c2a28"))
+				draw_circle(Vector2(p.x + TS - 6, py + 5), 1.6, Color("2c2a28"))
+			# Barnacles and a little rust streak.
+			draw_circle(p + Vector2(10 + h * 18, 30), 3.0, Color("d9d2c3"))
+			draw_line(p + Vector2(TS - 10, 8), p + Vector2(TS - 12, TS - 4), Color(0.55, 0.3, 0.15, 0.6), 2.0)
+		WorldModel.Mat.SCRAP:
+			var rock2 := Color("5d6f6f").darkened(shade)
+			draw_rect(r, rock2)
+			# A gear and a bent pipe: grey metal, clearly different from ore.
+			var g := c + Vector2(-5, -3)
+			for i in 8:
+				var a := TAU * i / 8.0 + h
+				draw_rect(Rect2(g + Vector2(cos(a), sin(a)) * 9.0 - Vector2(2.5, 2.5), Vector2(5, 5)), Color("9aa5ab"))
+			draw_circle(g, 8.5, Color("9aa5ab"))
+			draw_circle(g, 3.5, rock2)
+			draw_line(c + Vector2(4, 12), c + Vector2(16, 6), Color("7e8a90"), 5.0)
+			draw_line(c + Vector2(16, 6), c + Vector2(16, -8), Color("7e8a90"), 5.0)
+			draw_circle(c + Vector2(16, -8), 3.0, Color("b9692f"))
 		WorldModel.Mat.BEDROCK:
 			var bed := Color("344a53").darkened(shade * 0.6)
 			draw_rect(r, bed)

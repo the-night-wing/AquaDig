@@ -19,11 +19,11 @@ Open the folder in Godot 4.7.2 and press Play (main scene `res://scenes/main.tsc
 godot --headless --path . -s res://tests/run_tests.gd
 ```
 
-140 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
+166 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
 frame-rate independence, crab cooldown, upgrades, family goals, offline fishing-net math (caps and
-clock rollback), save/backup recovery, and the humor event chains.
+clock rollback), save/backup recovery, the humor event chains, pufferfish and eel behavior, the wreck and scrap, and the objectives.
 
-## What's implemented (phases P0–P4 of the spec)
+## What's implemented (phases P0–P5 of the spec)
 
 | Area | Notes |
 |---|---|
@@ -32,9 +32,12 @@ clock rollback), save/backup recovery, and the humor event chains.
 | Economy | Drill, oxygen and cargo upgrades use the prototype's costs, capped at level 4. Shells only go to the family through an explicit "Give to Family" button. |
 | Idle | Nori's fishing net unlocks after your first sale: 1 fish per 20 min, holds 6, accrues at most 4 h offline, and has two small upgrades. |
 | Humor | `data/humor.en.json` holds "while you were in the depths" news at the dock (including gag chains and follow-ups), radio chatter during dives, rescue quips and curio descriptions. Effects only ever give small amounts of shells or cosmetic home props (hamster cage, medal, pager). |
+| Creatures (P5) | Pufferfish drift in pockets; get close and they puff up, block the way and hurt on contact, then calm down once you back off. Electric eels guard tunnels: they spark as a warning, then zap anything within about 3 tiles that has a clear line of sight, so hiding behind rock is safe. |
+| Wreck & scrap (P5) | The sunken ferry sits around 74 m: wreck planks, scrap metal and a brass bell worth 80 shells, found once. The roof goal now costs 8 scrap. |
+| Objectives | 13 one-time objectives in `data/objectives.json`, triggered by game events, with idempotent rewards. They appear in the HUD and the Scrapbook. |
 | Save | `user://save.json`, written to a temp file first and backed up. Mined tunnels persist, and a dive in progress resumes paused. |
 
-Not yet: Android export/device testing, pufferfish/eel and further regions (P5), the daily board and achievements (P6), and platform services (P7).
+Not yet: Android export/device testing, the daily board and achievements (P6), and platform services (P7).
 
 ## Layout
 

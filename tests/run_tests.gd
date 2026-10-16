@@ -15,6 +15,8 @@ func _init() -> void:
 		"test_crab_damage_cooldown", "test_upgrades", "test_sell_once", "test_goals",
 		"test_net_offline_math", "test_net_clock_backwards", "test_save_roundtrip_and_backup",
 		"test_humor_chain_and_gentle_effects", "test_curio_goes_to_cargo",
+		"test_wreck_and_scrap", "test_roof_needs_scrap", "test_puffer_blocks_then_calms",
+		"test_eel_zap_needs_line_of_sight", "test_eel_cooldown_and_pass", "test_objectives_once",
 	]:
 		_current = t
 		call(t)
@@ -290,3 +292,132 @@ func test_curio_goes_to_cargo() -> void:
 	sim.world.set_tile(sim.pos.x, sim.pos.y, WorldModel.Mat.WATER)
 	_run(sim, "down", 2.0)
 	check(sim.cargo.size() == 1 and sim.cargo[0].kind == "curio", "curio collected into cargo")
+
+
+func _creature(sim: DiveSim, type: String, index: int = 0) -> Dictionary:
+	var n := 0
+	for c: Dictionary in sim.creatures:
+		if c.type == type:
+			if n == index:
+				return c
+			n += 1
+	return {}
+
+
+func test_wreck_and_scrap() -> void:
+	var w := WorldModel.new()
+	check(w.get_tile(WorldModel.WRECK_RECT.position.x, WorldModel.WRECK_RECT.position.y) == WorldModel.Mat.WRECK, "wreck hull built")
+	check(w.get_tile(6, 44) == WorldModel.Mat.WATER, "wreck interior open")
+	check(w.get_tile(WorldModel.WRECK_BELL.x, WorldModel.WRECK_BELL.y) == WorldModel.Mat.WATER, "bell spot open")
+	var scrap := 0
+	for i in w.tiles.size():
+		if w.tiles[i] == WorldModel.Mat.SCRAP:
+			scrap += 1
+	check(scrap >= 8, "at least 8 scrap in the world (%d)" % scrap)
+	var p := Progress.new()
+	var sim := _sim(w, p)
+	sim.pos = WorldModel.WRECK_BELL + Vector2i(-1, 0)
+	_run(sim, "right", 0.2)
+	check(sim.wreck_found and p.shells == DiveSim.BELL_VALUE, "wreck found and bell pays once")
+	_run(sim, "left", 0.2)
+	_run(sim, "right", 0.2)
+	check(p.shells == DiveSim.BELL_VALUE, "bell not paid twice")
+	sim.pos = Vector2i(9, 45)
+	_run(sim, "down", 3.0)
+	check(sim.cargo.size() == 1 and sim.cargo[0].kind == "scrap", "scrap drilled into cargo")
+
+
+func test_roof_needs_scrap() -> void:
+	var p := Progress.new()
+	p.goals_done = ["lamp", "computer"]
+	p.shells = 5000
+	check(p.goal_state("roof") == "active", "roof waits for scrap")
+	p.scrap = 9
+	check(p.complete_goal("roof") and p.scrap == 1 and p.shells == 3400, "roof consumes shells and 8 scrap")
+
+
+func test_puffer_blocks_then_calms() -> void:
+	var sim := _sim()
+	var c := _creature(sim, "puffer")
+	c.phase = 0.0
+	sim.update(1.0 / 60.0, "")
+	var tile := sim.puffer_tile(c)
+	sim.pos = tile + Vector2i(-2, 0)
+	sim.world.set_tile(sim.pos.x, sim.pos.y, WorldModel.Mat.WATER)
+	_run(sim, "", 0.1)
+	check(c.state == "inflating", "puffer inflates when approached")
+	_run(sim, "", 0.6)
+	check(c.state == "inflated", "then fully inflated")
+	var before := sim.pos
+	_run(sim, "right", 1.0)
+	check(sim.pos == before, "inflated puffer blocks the way")
+	# Back off three tiles and wait: it deflates.
+	sim.pos = tile + Vector2i(0, -4)
+	_run(sim, "", 2.5)
+	check(c.state == "idle", "calms down when left alone (%s)" % c.state)
+
+
+func test_eel_zap_needs_line_of_sight() -> void:
+	var sim := _sim()
+	var c := _creature(sim, "eel")
+	var home := Vector2i(int(c.x), int(c.y))
+	sim.pos = home + Vector2i(2, 0)
+	c.state = "charge"
+	c.t = DiveSim.EEL_CHARGE - 0.01
+	var before := sim.oxygen
+	_run(sim, "", 0.05)
+	check(c.state == "zap" and sim.oxygen < before - 10.0, "zapped in the open tunnel")
+	var sim2 := _sim()
+	var c2 := _creature(sim2, "eel")
+	var home2 := Vector2i(int(c2.x), int(c2.y))
+	sim2.pos = home2 + Vector2i(0, 2)
+	sim2.world.set_tile(home2.x, home2.y + 1, WorldModel.Mat.ROCK)
+	sim2.world.set_tile(sim2.pos.x, sim2.pos.y, WorldModel.Mat.WATER)
+	c2.state = "charge"
+	c2.t = DiveSim.EEL_CHARGE - 0.01
+	var before2 := sim2.oxygen
+	_run(sim2, "", 0.05)
+	check(sim2.oxygen > before2 - 1.0, "rock between eel and sub blocks the zap")
+
+
+func test_eel_cooldown_and_pass() -> void:
+	var sim := _sim()
+	var c := _creature(sim, "eel")
+	var home := Vector2i(int(c.x), int(c.y))
+	sim.pos = home + Vector2i(1, 0)
+	c.state = "rest"
+	c.t = 0.0
+	var before := sim.oxygen
+	_run(sim, "", 1.5)
+	check(sim.oxygen > before - 2.0, "no damage while resting")
+	var hits := 0
+	_run(sim, "", 4.0)
+	for e: Dictionary in sim.events:
+		if e.type == "eel_zap":
+			hits += 1
+	check(hits == 1, "one zap per cycle (got %d)" % hits)
+	var sim2 := _sim()
+	var c2 := _creature(sim2, "eel")
+	c2.state = "rest"
+	c2.t = -100.0  # keep it resting
+	var h2 := Vector2i(int(c2.x), int(c2.y))
+	sim2.pos = h2 + Vector2i(-3, 0)
+	_run(sim2, "right", 1.2)
+	var passed := false
+	for e: Dictionary in sim2.events:
+		passed = passed or e.type == "eel_passed"
+	check(passed, "sneaking past an eel is detected")
+
+
+func test_objectives_once() -> void:
+	var p := Progress.new()
+	var done := Objectives.handle(p, "ore")
+	check(done.size() == 1 and p.shells == 10, "first ore objective pays")
+	check(Objectives.handle(p, "ore").is_empty() and p.shells == 10, "no repeat reward")
+	check(Objectives.handle(p, "docked", {"ore": 2}).is_empty(), "safe return needs 3 ore")
+	check(Objectives.handle(p, "docked", {"ore": 3, "oxygen": 0.2, "depth": 30}).size() == 1, "safe return pays at 3 ore, low oxygen doesn't count")
+	check(Objectives.handle(p, "docked", {"ore": 0, "oxygen": 0.5, "depth": 30}).size() == 1, "plenty of air pays")
+	check(Objectives.handle(p, "treasure", {"no_damage": false}).is_empty(), "crab detour requires no damage")
+	check(Objectives.handle(p, "upgrade", {"key": "cargo"}).is_empty(), "drill objective ignores other upgrades")
+	var restored := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(Objectives.handle(restored, "ore").is_empty(), "no duplicate after reload")

@@ -24,6 +24,7 @@ var _radio_timer := 30.0
 var _last_radio := ""
 var _drill_tick := 0.0
 var _ending := false
+var _depth_reported := 0
 
 
 func _ready() -> void:
@@ -77,6 +78,9 @@ func _ready() -> void:
 	else:
 		sim.say("A little courage. A lot of ocean.", 3.0)
 	_radio_timer = Game.rng.randf_range(18.0, 30.0)
+	var next_obj := Objectives.active(Game.progress, 1)
+	if not resumed and not next_obj.is_empty() and Game.progress.stats.dives > 0:
+		hud.show_radio({"speaker": "Objective", "text": "%s — %s" % [next_obj[0].title, next_obj[0].desc]})
 
 
 func _notification(what: int) -> void:
@@ -158,27 +162,49 @@ func _tile_center(p: Vector2i) -> Vector2:
 
 
 func _handle_events() -> void:
-	for e: Dictionary in sim.events:
+	var done: Array = []
+	var events := sim.events.duplicate()
+	sim.events.clear()
+	for e: Dictionary in events:
 		match e.type:
 			"break":
 				_burst(Vector2(e.x, e.y) * TS + Vector2(TS, TS) * 0.5, int(e.mat))
 				var item: Dictionary = e.item
 				if item.is_empty():
-					Sfx.play("break_soft" if e.mat == WorldModel.Mat.SAND else "break_hard", randf_range(0.9, 1.1))
+					Sfx.play("break_soft" if e.mat in [WorldModel.Mat.SAND, WorldModel.Mat.WRECK] else "break_hard", randf_range(0.9, 1.1))
 				elif item.kind == "curio":
 					Sfx.play("curio")
+				elif item.kind == "scrap":
+					Sfx.play("break_hard", 1.4)
 				else:
 					Sfx.play("pickup", 1.0 if item.kind == "copper" else 1.25)
+					done.append_array(Game.objective_event("ore"))
 			"blocked":
 				Sfx.play("bump")
-			"crab_hit":
+			"crab_hit", "creature_hit":
 				_sub.hit()
 				_shake = 1.0
 				Sfx.play("hit")
+			"eel_zap":
+				_shake = 1.2
+			"puffer_inflate":
+				Sfx.play("warn", 1.6)
+				done.append_array(Game.objective_event("puffer_inflate"))
+			"eel_passed":
+				done.append_array(Game.objective_event("eel_passed"))
+			"wreck_found":
+				Sfx.play("curio", 0.8)
+				Game.on_wreck_found()
+				done.append_array(Game.objective_event("wreck_found"))
+			"bell":
+				Sfx.play("treasure", 0.9)
+				_shake = 0.3
+				Game.on_bell_found()
 			"treasure":
 				Sfx.play("treasure")
 				_shake = 0.4
 				Game.on_treasure_found()
+				done.append_array(Game.objective_event("treasure", {"no_damage": e.no_damage}))
 			"dive_started":
 				Sfx.play("splash")
 				Game.on_dive_started()
@@ -190,7 +216,17 @@ func _handle_events() -> void:
 				sim.say("New personal record: %d m! Pip will want to hear about this." % int(e.depth), 3.0)
 			"rescue":
 				_start_rescue()
-	sim.events.clear()
+	if sim.max_depth > _depth_reported:
+		_depth_reported = sim.max_depth
+		done.append_array(Game.objective_event("depth", {"depth": sim.max_depth}))
+	if not done.is_empty():
+		var names: PackedStringArray = []
+		var total := 0
+		for o: Dictionary in done:
+			names.append(o.title)
+			total += int(o.reward)
+		hud.show_radio({"speaker": "Objective complete", "text": "%s  (+%d shells)" % [", ".join(names), total]})
+		Sfx.play("buy", 1.2)
 
 
 func _update_radio(delta: float) -> void:

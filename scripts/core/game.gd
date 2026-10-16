@@ -106,6 +106,7 @@ func on_dive_started() -> void:
 func finish_dive(sim: DiveSim) -> void:
 	var rescued := sim.result == DiveSim.Result.RESCUED
 	var lines: Array = []
+	var objective_done: Array = []
 	if rescued:
 		progress.stats.rescues += 1
 		lines.append(Humor.rescue_line(rng))
@@ -114,19 +115,40 @@ func finish_dive(sim: DiveSim) -> void:
 		lines.append({"speaker": "", "text": lost_text})
 	else:
 		progress.stats.safe_returns += 1
-		var value := progress.sell_cargo(sim.cargo)
+		var sellable: Array = []
+		var scrap_n := 0
+		var ore_n := 0
+		for item: Dictionary in sim.cargo:
+			match item.get("kind", ""):
+				"scrap":
+					scrap_n += 1
+				"copper", "gold":
+					ore_n += 1
+					sellable.append(item)
+				_:
+					sellable.append(item)
+		var value := progress.sell_cargo(sellable)
 		if value > 0:
-			lines.append({"speaker": "", "text": "Haul sold: %s — %d shells." % [_cargo_summary(sim.cargo), value]})
+			lines.append({"speaker": "", "text": "Haul sold: %s — %d shells." % [_cargo_summary(sellable), value]})
+		if scrap_n > 0:
+			progress.scrap += scrap_n
+			progress.stats.scrap_total += scrap_n
+			lines.append({"speaker": "Old Brine", "text": "%d scrap metal! Roof-grade. Probably. You've got %d in the shed now." % [scrap_n, progress.scrap]})
+			objective_done.append_array(objective_event("scrap_total", {"total": int(progress.stats.scrap_total)}))
+		objective_done.append_array(objective_event("docked", {"ore": ore_n, "oxygen": sim.surface_oxygen_ratio, "depth": sim.max_depth}))
 		for item: Dictionary in sim.cargo:
 			if item.get("kind", "") == "curio" and not progress.discoveries.has(item.id):
 				progress.discoveries.append(item.id)
 				progress.add_journal("curio_" + str(item.id), str(item.get("name", "")), str(item.get("text", "")))
 				lines.append({"speaker": "Pip", "text": "Ooh, %s! That goes in the Museum of Odd Things." % str(item.get("name", "")).to_lower()})
+				objective_done.append_array(objective_event("curio_banked"))
 		if value > 0 and not progress.net.unlocked:
 			progress.unlock_net(time.now_utc())
 			progress.add_journal("first_haul", "The First Haul", "Miso sold his first copper. Nori lent us a fishing net with a bad back.")
 	if not lines.is_empty():
 		home_queue.append({"title": "Rescued!" if rescued else "Back at the dock", "lines": lines})
+	if not objective_done.is_empty():
+		home_queue.append({"title": "Objectives", "lines": objective_lines(objective_done)})
 	if rescued:
 		queue_story("first_rescue", "Nine Lives, One Buoy")
 	elif progress.net.unlocked:
@@ -155,6 +177,33 @@ func on_treasure_found() -> void:
 	progress.add_journal("treasure", "The Sunken Cache", "Grandpa's brass compass was in the crab's living room. It points down. Of course it does.")
 	queue_story("treasure", "Grandpa's Compass")
 	save_game()
+
+
+func on_wreck_found() -> void:
+	progress.set_flag("ferry")
+	progress.add_journal("wreck", "The Old Ferry", "Found the Shellhaven ferry on the seabed. Old Brine swears he wasn't driving. Nobody asked.")
+	queue_story("wreck", "The Old Ferry")
+
+
+func on_bell_found() -> void:
+	progress.add_journal("ferry_bell", "The Ferry Bell", "Brought up the ferry's brass bell. Pip rings it for dinner now. Every dinner. Loudly.")
+	queue_story("bell", "Ding")
+	save_game()
+
+
+## Routes a domain event to the objectives; returns those completed (rewards paid once).
+func objective_event(event: String, data: Dictionary = {}) -> Array:
+	var done := Objectives.handle(progress, event, data)
+	if not done.is_empty():
+		changed.emit()
+	return done
+
+
+func objective_lines(done: Array) -> Array:
+	var out: Array = []
+	for o: Dictionary in done:
+		out.append({"speaker": "", "text": "Objective complete: %s (+%d shells)" % [o.title, int(o.reward)]})
+	return out
 
 
 func give_to_family(goal_id: String) -> bool:

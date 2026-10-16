@@ -18,11 +18,14 @@ const DELAY_VISITS := 3
 
 var world_seed := 7241
 var shells := 0
+## Salvaged scrap metal (a building material for the roof, not sold).
+var scrap := 0
+var objectives_done: Array = []
 var levels := {"drill": 1, "oxygen": 1, "cargo": 1}
 var stats := {
 	"dives": 0, "safe_returns": 0, "rescues": 0, "deepest_m": 0,
 	"ore_mined": 0, "tiles_broken": 0, "crab_hits": 0,
-	"earned_dive": 0, "earned_net": 0, "earned_events": 0, "spent_family": 0, "spent_gear": 0,
+	"earned_dive": 0, "earned_net": 0, "earned_events": 0, "earned_objectives": 0, "scrap_total": 0, "spent_family": 0, "spent_gear": 0,
 }
 var treasures: Array = []
 var discoveries: Array = []
@@ -130,6 +133,8 @@ func goal_requirements_met(g: Dictionary) -> bool:
 	var req: Dictionary = g.get("requires", {})
 	if discoveries.size() < int(req.get("discoveries", 0)):
 		return false
+	if scrap < int(req.get("scrap", 0)):
+		return false
 	if req.has("artifact") and not artifacts.has(req.artifact):
 		return false
 	return true
@@ -146,6 +151,7 @@ func complete_goal(id: String) -> bool:
 	var g := Content.goal(id)
 	var cost := int(g.get("cost", 0))
 	shells -= cost
+	scrap -= int(g.get("requires", {}).get("scrap", 0))
 	stats.spent_family += cost
 	goals_done.append(id)
 	add_journal("goal_" + id, g.get("title", id), g.get("journal", ""))
@@ -259,6 +265,8 @@ func to_dict() -> Dictionary:
 		"schema_version": SCHEMA_VERSION,
 		"world_seed": world_seed,
 		"shells": shells,
+		"scrap": scrap,
+		"objectives_done": objectives_done.duplicate(),
 		"levels": levels.duplicate(),
 		"stats": stats.duplicate(),
 		"treasures": treasures.duplicate(),
@@ -282,6 +290,8 @@ static func from_dict(d: Dictionary) -> Progress:
 	var p := Progress.new()
 	p.world_seed = int(d.get("world_seed", p.world_seed))
 	p.shells = maxi(0, int(d.get("shells", 0)))
+	p.scrap = maxi(0, int(d.get("scrap", 0)))
+	p.objectives_done = _arr(d, "objectives_done")
 	_merge_ints(p.levels, d.get("levels", {}))
 	for k: String in p.levels:
 		p.levels[k] = clampi(p.levels[k], 1, MAX_LEVEL)

@@ -175,6 +175,22 @@
 			]
 		},
 		{
+			"id": "eel_bill",
+			"min_dives": 4,
+			"lines": [
+				{"speaker": "Luma", "text": "The electricity bill came. It's lower this month."},
+				{"speaker": "Luma", "text": "Nori says an eel has been sitting under the pier, glowing. I'm choosing not to investigate."}
+			]
+		},
+		{
+			"id": "ferry_ticket",
+			"requires_flag": "ferry",
+			"lines": [
+				{"speaker": "Old Brine", "text": "Someone found a ferry ticket from 1982 in your scrap pile."},
+				{"speaker": "Old Brine", "text": "It's stamped 'Captain: Brine'. Forgery. Obviously. Burn it."}
+			]
+		},
+		{
 			"id": "hamster_update",
 			"requires_flag": "hamsters",
 			"lines": [
@@ -209,6 +225,9 @@
 		{"speaker": "Luma", "text": "Pip wants to know if the crab has a name. She suggests 'Gary'."},
 		{"speaker": "Old Brine", "text": "Round drill's purring nicely today. Don't tell it I said that, it'll get ideas."},
 		{"speaker": "Pip", "text": "Dad, if you find a pirate skeleton, can I keep the hat? Not the skeleton. Just the hat."},
+		{"speaker": "Old Brine", "text": "Eels spark before they zap. Sparks means hide behind rock. Rock means safe. Me means smart."},
+		{"speaker": "Pip", "text": "Pufferfish only puff up when they're scared. So be less scary, Dad. Smile with fewer teeth."},
+		{"speaker": "Nori", "text": "I tried to hug a pufferfish once. We don't talk anymore. Neither of us can."},
 		{"speaker": "Luma", "text": "The hamsters are fine. Do not ask how many there are now.", "requires_flag": "hamsters"},
 		{"speaker": "Luma", "text": "Testing the pager. Beep. Did it beep? I'm saying beep out loud. Beep.", "requires_flag": "pager"}
 	],

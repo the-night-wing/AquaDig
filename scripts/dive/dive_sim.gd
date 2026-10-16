@@ -18,6 +18,18 @@ const CRAB_ALERT_RANGE := 3.5
 const TREASURE_VALUE := 250
 const TREASURE_ID := "sunken_cache"
 const ARTIFACT_ID := "brass_compass"
+const BELL_ID := "ferry_bell"
+const BELL_VALUE := 80
+
+const PUFFER_TRIGGER := 2
+const PUFFER_INFLATE_TIME := 0.5
+const PUFFER_CALM_TIME := 1.5
+const PUFFER_DAMAGE := 6.0
+const EEL_REST := 2.6
+const EEL_CHARGE := 1.2
+const EEL_ZAP := 0.35
+const EEL_RANGE := 3.2
+const EEL_DAMAGE := 12.0
 
 var world: WorldModel
 var progress: Progress
@@ -33,6 +45,11 @@ var drilling := false
 var cooldown := 0.0
 var crab := {"x": 22.5, "y": WorldModel.CRAB_ROW, "phase": 0.0, "cooldown": 0.0, "alert": false}
 var crab_hit_this_dive := false
+## Pufferfish and electric eels (plain dictionaries, simple state machines).
+var creatures: Array = []
+## Oxygen ratio at the moment of the last surfacing (before the refill).
+var surface_oxygen_ratio := 1.0
+var wreck_found := false
 var left_surface := false
 var max_depth := 0
 var elapsed := 0.0
@@ -49,6 +66,19 @@ func _init(world_model: WorldModel, prog: Progress) -> void:
 	progress = prog
 	oxygen = progress.oxygen_max()
 	rng.randomize()
+	for s: Dictionary in world.creature_spawns():
+		var c := s.duplicate()
+		c["fx"] = float(s.x)
+		c["state"] = "idle" if s.type == "puffer" else "rest"
+		c["t"] = rng.randf_range(0.0, 2.0)
+		c["phase"] = rng.randf_range(0.0, TAU)
+		c["cooldown"] = 0.0
+		c["calm"] = 0.0
+		c["zapped"] = false
+		c["passed"] = false
+		c["side"] = 0
+		c["hit"] = false
+		creatures.append(c)
 
 
 func at_surface() -> bool:
@@ -100,6 +130,9 @@ func update(dt: float, direction: String) -> void:
 	_update_crab(dt)
 	if result != Result.NONE:
 		return
+	_update_creatures(dt)
+	if result != Result.NONE:
+		return
 
 	if direction == "":
 		dig_target = Vector2i(-1, -1)
@@ -111,11 +144,18 @@ func update(dt: float, direction: String) -> void:
 		return
 	var m := world.get_tile(target.x, target.y)
 
+	if blocking_puffer(target) != null:
+		dig_target = Vector2i(-1, -1)
+		_blocked("A very round, very spiky pufferfish is in the way. Back off and let it calm down.")
+		return
+
 	if m == WorldModel.Mat.WATER:
 		dig_target = Vector2i(-1, -1)
 		if cooldown > 0.0:
 			return
 		var was_surface := at_surface()
+		if not was_surface and target.y <= WorldModel.SURFACE_Y:
+			surface_oxygen_ratio = oxygen_ratio()
 		pos = target
 		cooldown = MOVE_COOLDOWN
 		events.append({"type": "move"})
@@ -136,8 +176,7 @@ func update(dt: float, direction: String) -> void:
 		dig_target = Vector2i(-1, -1)
 		_blocked("Solid bedrock. Even the round drill just bounces. Find a way around.")
 		return
-	var value: int = WorldModel.info(m).value
-	if (value > 0 or m == WorldModel.Mat.CURIO) and cargo.size() >= progress.cargo_max():
+	if WorldModel.COLLECTIBLE.has(m) and cargo.size() >= progress.cargo_max():
 		dig_target = Vector2i(-1, -1)
 		_blocked("Cargo full. Head home and sell your haul.")
 		return
@@ -159,6 +198,9 @@ func _break_tile(target: Vector2i, m: int) -> void:
 		var curio := Humor.random_curio(progress, rng, _cargo_curio_ids())
 		item = {"kind": "curio", "id": curio.id, "name": curio.name, "value": int(curio.value), "text": curio.get("text", "")}
 		say("Found: %s! %s" % [curio.name, curio.get("text", "")], 4.5)
+	elif m == WorldModel.Mat.SCRAP:
+		item = {"kind": "scrap", "value": 0}
+		say("Scrap metal! Old Brine says it's 'roof-grade'. Old Brine says that about everything.", 3.0)
 	elif int(WorldModel.info(m).value) > 0:
 		item = {"kind": "copper" if m == WorldModel.Mat.COPPER else "gold", "value": int(WorldModel.info(m).value)}
 	if not item.is_empty():
@@ -187,6 +229,18 @@ func _after_move() -> void:
 
 
 func _check_treasure() -> void:
+	if not wreck_found and WorldModel.WRECK_INTERIOR.has_point(pos):
+		wreck_found = true
+		events.append({"type": "wreck_found"})
+		say("The old Shellhaven ferry! Sank in a storm, or so they say. Probably a crab.", 4.5)
+	if pos == WorldModel.WRECK_BELL and not progress.treasures.has(BELL_ID):
+		progress.treasures.append(BELL_ID)
+		if not progress.discoveries.has(BELL_ID):
+			progress.discoveries.append(BELL_ID)
+		progress.shells += BELL_VALUE
+		progress.stats.earned_dive += BELL_VALUE
+		events.append({"type": "bell", "amount": BELL_VALUE})
+		say("The ferry's brass bell! %d shells banked. It still rings. Mostly in B flat." % BELL_VALUE, 4.5)
 	if treasure_collected() or pos != WorldModel.TREASURE:
 		return
 	progress.treasures.append(TREASURE_ID)
@@ -216,6 +270,115 @@ func _update_crab(dt: float) -> void:
 		say("Pinched! The crab took %d seconds of oxygen. Wait for it to wander off." % int(CRAB_DAMAGE))
 		if oxygen <= 0.0:
 			_rescue()
+
+
+func puffer_tile(c: Dictionary) -> Vector2i:
+	return Vector2i(roundi(float(c.fx)), int(c.y))
+
+
+## An inflated (or inflating) pufferfish fills the tiles around it.
+func blocking_puffer(target: Vector2i) -> Variant:
+	for c: Dictionary in creatures:
+		if c.type != "puffer" or not (c.state in ["inflating", "inflated"]):
+			continue
+		var d := (target - puffer_tile(c)).abs()
+		if maxi(d.x, d.y) <= 1:
+			return c
+	return null
+
+
+func _update_creatures(dt: float) -> void:
+	for c: Dictionary in creatures:
+		c.cooldown = maxf(0.0, float(c.cooldown) - dt)
+		if c.type == "puffer":
+			_update_puffer(c, dt)
+		else:
+			_update_eel(c, dt)
+		if result != Result.NONE:
+			return
+
+
+## IDLE drift -> INFLATING (telegraph) -> INFLATED (blocks, spiky) -> DEFLATING once left alone.
+func _update_puffer(c: Dictionary, dt: float) -> void:
+	var tile := puffer_tile(c)
+	var d := (pos - tile).abs()
+	var dist := maxi(d.x, d.y)
+	c.t = float(c.t) + dt
+	match c.state:
+		"idle":
+			c.phase = float(c.phase) + dt * 0.7
+			var mid := (int(c.x0) + int(c.x1)) * 0.5
+			var half := (int(c.x1) - int(c.x0)) * 0.5 - 0.5
+			c.fx = mid + sin(float(c.phase)) * half
+			if dist <= PUFFER_TRIGGER:
+				c.state = "inflating"
+				c.t = 0.0
+				events.append({"type": "puffer_inflate"})
+				say("A pufferfish noticed you. It is taking this VERY personally.", 3.0)
+		"inflating":
+			if float(c.t) >= PUFFER_INFLATE_TIME:
+				c.state = "inflated"
+				c.t = 0.0
+				c.calm = 0.0
+		"inflated":
+			if dist <= 1 and float(c.cooldown) == 0.0:
+				c.cooldown = 2.0
+				_hurt(PUFFER_DAMAGE, "Ow, spines! The pufferfish poked a hole worth %d seconds of air." % int(PUFFER_DAMAGE))
+			if dist >= 3:
+				c.calm = float(c.calm) + dt
+				if float(c.calm) >= PUFFER_CALM_TIME:
+					c.state = "deflating"
+					c.t = 0.0
+			else:
+				c.calm = 0.0
+		"deflating":
+			if float(c.t) >= 0.6:
+				c.state = "idle"
+
+
+## REST -> CHARGE (sparks, telegraph) -> ZAP (hits within range if not hidden behind rock).
+func _update_eel(c: Dictionary, dt: float) -> void:
+	var home := Vector2i(int(c.x), int(c.y))
+	c.t = float(c.t) + dt
+	match c.state:
+		"rest":
+			if float(c.t) >= EEL_REST:
+				c.state = "charge"
+				c.t = 0.0
+		"charge":
+			if float(c.t) >= EEL_CHARGE:
+				c.state = "zap"
+				c.t = 0.0
+				c.hit = false
+				var dist := Vector2(pos - home).length()
+				if dist <= EEL_RANGE and world.line_of_sight(home, pos):
+					c.hit = true
+					c.zapped = true
+					events.append({"type": "eel_zap"})
+					_hurt(EEL_DAMAGE, "BZZT! The eel zapped %d seconds of air out of you. Hide behind rock while it sparks!" % int(EEL_DAMAGE))
+		"zap":
+			if float(c.t) >= EEL_ZAP:
+				c.state = "rest"
+				c.t = 0.0
+	# Sneaking past: crossing from one side of the eel to the other near its tunnel, unzapped.
+	if absi(pos.y - home.y) <= 2 and absi(pos.x - home.x) <= 7:
+		var side := signi(pos.x - home.x)
+		if side != 0:
+			if int(c.side) != 0 and side != int(c.side) and not c.zapped and not c.passed:
+				c.passed = true
+				events.append({"type": "eel_passed"})
+				say("Slipped past the eel without a single zap. Smooth.", 3.0)
+			c.side = side
+	else:
+		c.side = 0
+
+
+func _hurt(amount: float, text: String) -> void:
+	oxygen = maxf(0.0, oxygen - amount)
+	events.append({"type": "creature_hit"})
+	say(text, 3.5)
+	if oxygen <= 0.0:
+		_rescue()
 
 
 func _check_low_oxygen() -> void:

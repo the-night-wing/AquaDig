@@ -21,9 +21,9 @@
 		"id": "roof",
 		"chapter": "Chapter 3",
 		"title": "Rainy Tuesdays",
-		"desc": "Fix the leaky roof so the bucket can retire.",
+		"desc": "Fix the leaky roof so the bucket can retire. Old Brine needs scrap metal from the old shipping lanes.",
 		"cost": 1600,
-		"requires": {"discoveries": 3},
+		"requires": {"scrap": 8},
 		"journal": "No more indoor rain. The bucket has been promoted to flower pot."
 	},
 	{

@@ -13,7 +13,7 @@ const SEABED := 6
 const SURFACE_Y := 4
 const START := Vector2i(16, 4)
 
-enum Mat { WATER, SAND, ROCK, COPPER, GOLD, BEDROCK, CURIO }
+enum Mat { WATER, SAND, ROCK, COPPER, GOLD, BEDROCK, CURIO, WRECK, SCRAP }
 
 const INFO := {
 	Mat.WATER: {"name": "Open water", "time": 0.0, "value": 0},
@@ -23,7 +23,31 @@ const INFO := {
 	Mat.GOLD: {"name": "Gold", "time": 1.1, "value": 55},
 	Mat.BEDROCK: {"name": "Bedrock", "time": INF, "value": 0},
 	Mat.CURIO: {"name": "Curious object", "time": 0.5, "value": 0},
+	Mat.WRECK: {"name": "Old hull plank", "time": 0.45, "value": 0},
+	Mat.SCRAP: {"name": "Scrap metal", "time": 0.7, "value": 0},
 }
+
+## Materials that become a cargo item when drilled (and so need free cargo space).
+const COLLECTIBLE := [Mat.COPPER, Mat.GOLD, Mat.CURIO, Mat.SCRAP]
+
+## The sunken ferry in the Old Shipping Lanes: hull rect, open interior, and its bell.
+const WRECK_RECT := Rect2i(3, 42, 12, 6)
+const WRECK_INTERIOR := Rect2i(4, 43, 10, 4)
+const WRECK_BELL := Vector2i(12, 45)
+
+## Authored creature homes (open pockets/tunnels are carved for them).
+## Pufferfish drift inside a short pocket; eels guard a long horizontal tunnel.
+const PUFFER_POCKETS := [
+	{"row": 9, "x0": 3, "x1": 8},
+	{"row": 16, "x0": 8, "x1": 13},
+	{"row": 30, "x0": 21, "x1": 27},
+	{"row": 66, "x0": 18, "x1": 24},
+]
+const EEL_TUNNELS := [
+	{"row": 35, "x0": 4, "x1": 15},
+	{"row": 57, "x0": 16, "x1": 29},
+	{"row": 86, "x0": 3, "x1": 14},
+]
 
 ## Territorial crab chamber and its one-time treasure (prototype positions).
 const CHAMBER := Rect2i(19, 21, 8, 5)
@@ -94,7 +118,74 @@ func _add_extras() -> void:
 				tiles[i] = Mat.CURIO
 			elif m == Mat.ROCK and y >= 60 and rng.randf() < 0.05:
 				tiles[i] = Mat.GOLD
+			elif m == Mat.ROCK and y >= 36 and y < 110 and rng.randf() < 0.02:
+				tiles[i] = Mat.SCRAP
 	tiles[idx(STARTER_CURIO.x, STARTER_CURIO.y)] = Mat.CURIO
+	for p: Dictionary in PUFFER_POCKETS:
+		_carve_row(p.row, p.x0, p.x1)
+	for e: Dictionary in EEL_TUNNELS:
+		_carve_row(e.row, e.x0, e.x1)
+	_build_wreck()
+
+
+## Open a horizontal run of water with rock above/below so the space reads as a pocket.
+func _carve_row(row: int, x0: int, x1: int) -> void:
+	for x in range(x0, x1 + 1):
+		tiles[idx(x, row)] = Mat.WATER
+		for dy in [-1, 1]:
+			var m := tiles[idx(x, row + dy)]
+			if m == Mat.WATER or m == Mat.BEDROCK:
+				tiles[idx(x, row + dy)] = Mat.ROCK
+
+
+func _build_wreck() -> void:
+	var r := WRECK_RECT
+	for y in range(r.position.y - 4, r.end.y + 1):
+		for x in range(r.position.x - 1, r.end.x + 1):
+			if tiles[idx(x, y)] == Mat.BEDROCK and x > 0 and x < WIDTH - 1:
+				tiles[idx(x, y)] = Mat.ROCK
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			tiles[idx(x, y)] = Mat.WATER if WRECK_INTERIOR.has_point(Vector2i(x, y)) else Mat.WRECK
+	# Mast sticking up from the deck, and salvage lying on the cabin floor.
+	for y in range(r.position.y - 4, r.position.y):
+		tiles[idx(8, y)] = Mat.WRECK
+	for p: Vector2i in [Vector2i(5, 46), Vector2i(7, 46), Vector2i(9, 46), Vector2i(10, 43), Vector2i(13, 46)]:
+		tiles[idx(p.x, p.y)] = Mat.SCRAP
+
+
+## Creature spawn points derived from the authored pockets/tunnels.
+func creature_spawns() -> Array:
+	var out: Array = []
+	for p: Dictionary in PUFFER_POCKETS:
+		out.append({"type": "puffer", "x": (p.x0 + p.x1) / 2, "y": p.row, "x0": p.x0, "x1": p.x1})
+	for e: Dictionary in EEL_TUNNELS:
+		out.append({"type": "eel", "x": (e.x0 + e.x1) / 2, "y": e.row, "x0": e.x0, "x1": e.x1})
+	return out
+
+
+## True when no solid tile lies strictly between a and b (Bresenham).
+func line_of_sight(a: Vector2i, b: Vector2i) -> bool:
+	var x0 := a.x
+	var y0 := a.y
+	var dx := absi(b.x - a.x)
+	var dy := -absi(b.y - a.y)
+	var sx := 1 if a.x < b.x else -1
+	var sy := 1 if a.y < b.y else -1
+	var err := dx + dy
+	while true:
+		if Vector2i(x0, y0) == b:
+			return true
+		if Vector2i(x0, y0) != a and is_solid(get_tile(x0, y0)):
+			return false
+		var e2 := 2 * err
+		if e2 >= dy:
+			err += dy
+			x0 += sx
+		if e2 <= dx:
+			err += dx
+			y0 += sy
+	return true
 
 
 func _next() -> float:

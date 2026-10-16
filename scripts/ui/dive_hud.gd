@@ -145,8 +145,9 @@ func refresh(sim: DiveSim, delta: float) -> void:
 
 func show_radio(line: Dictionary) -> void:
 	var speaker: String = line.get("speaker", "Radio")
-	_radio_speaker.text = "RADIO  ·  " + speaker
-	_radio_speaker.add_theme_color_override("font_color", UiKit.speaker_color(speaker))
+	var is_objective := speaker.begins_with("Objective")
+	_radio_speaker.text = speaker.to_upper() if is_objective else "RADIO  ·  " + speaker
+	_radio_speaker.add_theme_color_override("font_color", UiKit.GOOD if is_objective else UiKit.speaker_color(speaker))
 	_radio_text.text = line.get("text", "")
 	_radio_panel.visible = true
 	_radio_time = 6.5

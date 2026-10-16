@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 
 func _refresh() -> void:
 	var p := Game.progress
-	_shells_label.text = "%d shells" % p.shells
+	_shells_label.text = "%d shells" % p.shells + ("  ·  %d scrap" % p.scrap if p.scrap > 0 or p.goal_state("roof") in ["active", "ready"] else "")
 	var g := p.current_goal()
 	if g.is_empty():
 		_goal_label.text = "Every family goal complete. The Teakettle hums happily."
@@ -158,6 +158,8 @@ func _requirement_text(g: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	if req.has("discoveries"):
 		parts.append("%d/%d discoveries" % [mini(Game.progress.discoveries.size(), int(req.discoveries)), int(req.discoveries)])
+	if req.has("scrap"):
+		parts.append("%d/%d scrap metal (old shipping lanes, ~74 m)" % [mini(Game.progress.scrap, int(req.scrap)), int(req.scrap)])
 	if req.has("artifact"):
 		parts.append("Grandpa's brass compass" + (" (found)" if Game.progress.artifacts.has(req.artifact) else " (somewhere near the crab...)"))
 	return ", ".join(parts)
@@ -340,9 +342,15 @@ func _open_workshop() -> void:
 		var b := UiKit.button("MAX" if maxed else "%d" % p.upgrade_cost(key), func() -> void:
 			if Game.progress.buy_upgrade(key):
 				Sfx.play("buy")
+				var done := Game.objective_event("upgrade", {"key": key})
 				Game.save_game()
 				Game.notify_changed()
-				_open_workshop(), 52)
+				if not done.is_empty():
+					Game.home_queue.append({"title": "Objectives", "lines": Game.objective_lines(done)})
+					_close_modal()
+					_play_next_scene()
+				else:
+					_open_workshop(), 52)
 		b.custom_minimum_size.x = 96
 		b.disabled = not p.can_buy_upgrade(key)
 		row.add_child(b)
@@ -368,9 +376,10 @@ func _open_net() -> void:
 		var fish := Game.progress.net_claim(Game.time.now_utc())
 		if fish > 0:
 			Sfx.play("pickup")
+			var lines := [{"speaker": "Nori", "text": "%d fish! That's %d shells. One of them winked at me." % [fish, fish * Progress.FISH_VALUE]}]
+			lines.append_array(Game.objective_lines(Game.objective_event("fish")))
 			Game.save_game()
 			Game.notify_changed()
-			var lines := [{"speaker": "Nori", "text": "%d fish! That's %d shells. One of them winked at me." % [fish, fish * Progress.FISH_VALUE]}]
 			Game.home_queue.append({"title": "Catch of the Day", "lines": lines})
 			_close_modal()
 			_play_next_scene(), 56)
@@ -396,6 +405,10 @@ func _open_scrapbook() -> void:
 	var p := Game.progress
 	var s := p.stats
 	box.add_child(UiKit.label("Dives %d · Safe returns %d · Rescues %d · Deepest %d m · Ore %d · Discoveries %d" % [s.dives, s.safe_returns, s.rescues, s.deepest_m, s.ore_mined, p.discoveries.size()], 15, UiKit.MUTED, true))
+	var all_obj := Objectives.all()
+	box.add_child(UiKit.label("Objectives  %d/%d" % [p.objectives_done.size(), all_obj.size()], 18, UiKit.GOOD))
+	for o: Dictionary in Objectives.active(p, 3):
+		box.add_child(UiKit.label("•  %s — %s  (+%d)" % [o.title, o.desc, int(o.reward)], 15, UiKit.TEXT, true))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 420)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

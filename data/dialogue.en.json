@@ -22,6 +22,18 @@
 		{"speaker": "Pip", "text": "It points down. Is it broken?"},
 		{"speaker": "Old Brine", "text": "It points to treasure, kid. Your grandpa just never found anything that wasn't down."}
 	],
+	"wreck": [
+		{"speaker": "Miso", "text": "I found the old ferry! Upside down, full of scrap, one very offended octopus."},
+		{"speaker": "Old Brine", "text": "That ferry sank in '82. Storm. Definitely a storm. I was nowhere near the wheel."},
+		{"speaker": "Luma", "text": "Nobody asked, Brine."},
+		{"speaker": "Old Brine", "text": "...Bring me the scrap. Eight pieces and I'll patch your roof. Tell no one about the wheel."}
+	],
+	"bell": [
+		{"speaker": "Pip", "text": "A real ship's bell! Can I ring it?"},
+		{"speaker": "Luma", "text": "Once."},
+		{"speaker": "Pip", "text": "(rings it eleven times)"},
+		{"speaker": "Luma", "text": "The hamsters are now awake. All of them. Thank you, sweetheart."}
+	],
 	"goal_complete": {
 		"lamp": [
 			{"speaker": "Pip", "text": "It's so bright! I can see my homework! ...Oh no, I can see my homework."},

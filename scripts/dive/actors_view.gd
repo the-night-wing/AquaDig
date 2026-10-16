@@ -18,8 +18,124 @@ func _draw() -> void:
 		return
 	_draw_waves()
 	_draw_treasure()
+	_draw_bell()
 	_draw_crab()
+	for c: Dictionary in sim.creatures:
+		var p := Vector2(float(c.fx), float(c.y)) * TS + Vector2(TS, TS) * 0.5
+		if not view_rect.grow(TS * 4).has_point(p):
+			continue
+		if c.type == "puffer":
+			_draw_puffer(c, p)
+		else:
+			_draw_eel(c, p)
 	_draw_cracks()
+
+
+func _draw_bell() -> void:
+	if sim.progress.treasures.has(DiveSim.BELL_ID):
+		return
+	var p := Vector2(WorldModel.WRECK_BELL) * TS + Vector2(TS * 0.5, TS * 0.5)
+	if not view_rect.grow(80).has_point(p):
+		return
+	var swing := sin(_t * 1.5) * 0.25
+	var top := p + Vector2(0, -14)
+	var body := PackedVector2Array()
+	for pt: Vector2 in [Vector2(-5, 0), Vector2(5, 0), Vector2(8, 12), Vector2(13, 20), Vector2(-13, 20), Vector2(-8, 12)]:
+		body.append(top + pt.rotated(swing))
+	draw_colored_polygon(body, Color("d4a83a"))
+	var closed := body.duplicate()
+	closed.append(body[0])
+	draw_polyline(closed, Color("6b4a14"), 2.0)
+	draw_circle(top + Vector2(0, 22).rotated(swing), 3.0, Color("6b4a14"))
+	draw_line(top + Vector2(-4, 5).rotated(swing), top + Vector2(-6, 14).rotated(swing), Color(1, 1, 0.8, 0.7), 2.0)
+
+
+## Pufferfish: small and cute while idle; a huge spiky ball (with a "!" telegraph) when startled.
+func _draw_puffer(c: Dictionary, p: Vector2) -> void:
+	var o := Paint.OUTLINE
+	var k := 0.0
+	match c.state:
+		"inflating":
+			k = clampf(float(c.t) / DiveSim.PUFFER_INFLATE_TIME, 0.0, 1.0)
+		"inflated":
+			k = 1.0
+		"deflating":
+			k = 1.0 - clampf(float(c.t) / 0.6, 0.0, 1.0)
+	var dir := 1.0 if cos(float(c.phase)) >= 0.0 else -1.0
+	var r := lerpf(11.0, TS * 1.25, k)
+	var body := Color("f0d36a").lerp(Color("f4b860"), k)
+	p += Vector2(0, sin(_t * 2.0 + float(c.phase)) * 2.0 * (1.0 - k))
+	if k > 0.05:
+		var spikes := 18
+		for i in spikes:
+			var a := TAU * i / spikes + _t * 0.3
+			var base := p + Vector2(cos(a), sin(a)) * r * 0.92
+			draw_line(base, base + Vector2(cos(a), sin(a)) * 9.0 * k, o, 2.0)
+	# Tail fin behind.
+	var tail := p + Vector2(-dir * r * 0.95, 0)
+	draw_colored_polygon(PackedVector2Array([tail, tail + Vector2(-dir * 9, -7), tail + Vector2(-dir * 9, 7)]), body.darkened(0.2))
+	Paint.ellipse(self, p, Vector2(r * 1.1 if k < 0.5 else r, r), body, 0.0, 2.0)
+	Paint.ellipse(self, p + Vector2(0, r * 0.35), Vector2(r * 0.7, r * 0.4), body.lightened(0.35))
+	for i in 3:
+		draw_circle(p + Vector2(-dir * r * 0.2 + i * 5 - 5, -r * 0.45), 1.6 + k, Color("b98a3a"))
+	var eye := p + Vector2(dir * r * 0.45, -r * 0.15)
+	draw_circle(eye, 3.0 + k * 4.0, Color.WHITE)
+	draw_circle(eye + Vector2(dir, 0), 1.6 + k * 2.0, o)
+	if k > 0.5:
+		draw_line(eye + Vector2(-6, -9), eye + Vector2(6, -6), o, 2.5)  # grumpy brow
+		draw_circle(p + Vector2(dir * r * 0.75, r * 0.15), 4.0, o)  # offended little "o" mouth
+	else:
+		draw_arc(p + Vector2(dir * r * 0.75, r * 0.1), 2.5, 0.0, PI, 6, o, 1.5)
+	if c.state == "inflating":
+		draw_string(ThemeDB.fallback_font, p + Vector2(-5, -r - 14), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("ffef8a"))
+
+
+## Electric eel: a wavy body in its tunnel; sparks crackle while charging, then a zap ring.
+func _draw_eel(c: Dictionary, p: Vector2) -> void:
+	var o := Paint.OUTLINE
+	var charging: bool = c.state == "charge"
+	var zapping: bool = c.state == "zap"
+	var glow := 0.0
+	if charging:
+		glow = clampf(float(c.t) / DiveSim.EEL_CHARGE, 0.0, 1.0)
+	elif zapping:
+		glow = 1.0
+	var body_col := Color("4f7a5a").lerp(Color("f6f08a"), glow * 0.8)
+	var pts := PackedVector2Array()
+	var length := TS * 2.6
+	var sway := sin(_t * 1.3 + float(c.phase)) * TS * 0.5
+	for i in 14:
+		var t := i / 13.0
+		pts.append(p + Vector2(-length * 0.5 + t * length + sway, sin(t * 7.0 + _t * 4.0) * 6.0))
+	draw_polyline(pts, o, 13.0, true)
+	draw_polyline(pts, body_col, 9.0, true)
+	for i in range(1, 13, 2):
+		draw_circle(pts[i] + Vector2(0, -2), 1.6, Color("cfe8a0").lerp(Color.WHITE, glow))
+	var head := pts[pts.size() - 1]
+	draw_circle(head, 7.0, o)
+	draw_circle(head, 5.5, body_col)
+	draw_circle(head + Vector2(2, -2), 2.0, Color.WHITE)
+	draw_circle(head + Vector2(2.5, -2), 1.0, o)
+	if charging:
+		# Telegraph: crackling sparks that intensify before the zap.
+		var n := 3 + int(glow * 6)
+		for i in n:
+			var a := randf() * TAU
+			var s0 := pts[randi() % pts.size()]
+			var s1 := s0 + Vector2(cos(a), sin(a)) * randf_range(6, 14 + glow * 12)
+			draw_line(s0, s0.lerp(s1, 0.5) + Vector2(randf_range(-3, 3), randf_range(-3, 3)), Color(1, 1, 0.6, 0.9), 1.5)
+			draw_line(s0.lerp(s1, 0.5), s1, Color(1, 1, 0.6, 0.9), 1.5)
+	if zapping:
+		var rr := DiveSim.EEL_RANGE * TS
+		draw_circle(p, rr, Color(1, 1, 0.5, 0.12))
+		draw_arc(p, rr, 0, TAU, 48, Color(1, 1, 0.6, 0.6), 3.0, true)
+		if c.hit:
+			var target := Vector2(sim.pos) * TS + Vector2(TS, TS) * 0.5
+			var prev := p
+			for i in range(1, 7):
+				var q := p.lerp(target, i / 6.0) + (Vector2(randf_range(-8, 8), randf_range(-8, 8)) if i < 6 else Vector2.ZERO)
+				draw_line(prev, q, Color(1, 1, 0.7), 3.0)
+				prev = q
 
 
 func _draw_waves() -> void:
