@@ -4,7 +4,7 @@ extends RefCounted
 ## treasure). Ported from the TypeScript prototype. Rendering reads its state
 ## and drains `events`; nothing here touches nodes.
 
-enum Result { NONE, RESCUED, LIFTED }
+enum Result { NONE, RESCUED, LIFTED, CABLE }
 
 const VECTORS := {
 	"up": Vector2i(0, -1), "down": Vector2i(0, 1),
@@ -22,6 +22,8 @@ const BELL_ID := "ferry_bell"
 const BELL_VALUE := 80
 const HEART_ID := "sea_heart"
 const HEART_VALUE := 1000
+const PLUG_ID := "the_plug"
+const PLUG_VALUE := 25000
 
 const PUFFER_TRIGGER := 2
 const PUFFER_INFLATE_TIME := 0.5
@@ -36,6 +38,8 @@ const JELLY_DAMAGE := 8.0
 const SONAR_COOLDOWN := 8.0
 const SONAR_TIME := 3.0
 const SONAR_RADIUS := 8.0
+const BOMB_FUSE := 2.0
+const BOMB_DAMAGE := 20.0
 
 var world: WorldModel
 var progress: Progress
@@ -60,6 +64,7 @@ var sonar_cooldown := 0.0
 ## Seconds the last sonar ping keeps revealing things (0 = not active).
 var sonar_time := 0.0
 var lift_used := false
+var bombs: Array = []
 var left_surface := false
 var max_depth := 0
 var elapsed := 0.0
@@ -134,12 +139,15 @@ func update(dt: float, direction: String) -> void:
 		oxygen = progress.oxygen_max()
 		_low_warned = 0
 	else:
-		oxygen = maxf(0.0, oxygen - dt)
+		oxygen = maxf(0.0, oxygen - dt * heat_factor())
 		_check_low_oxygen()
 		if oxygen <= 0.0:
 			_rescue()
 			return
 
+	_update_bombs(dt)
+	if result != Result.NONE:
+		return
 	_update_crab(dt)
 	if result != Result.NONE:
 		return
@@ -187,7 +195,7 @@ func update(dt: float, direction: String) -> void:
 		return
 	if m == WorldModel.Mat.BEDROCK:
 		dig_target = Vector2i(-1, -1)
-		_blocked("Solid bedrock. Even the round drill just bounces. Find a way around.")
+		_blocked("Solid bedrock. The round drill just bounces. Bombs (B) can crack it, or find a way around." if not WorldModel.is_floor_row(target.y) else "A bedrock FLOOR across the whole sea. Only a bomb (B) gets you through. Drop one and swim back!")
 		return
 	if m == WorldModel.Mat.ANCIENT:
 		dig_target = Vector2i(-1, -1)
@@ -196,6 +204,10 @@ func update(dt: float, direction: String) -> void:
 	if m == WorldModel.Mat.DOOR:
 		dig_target = Vector2i(-1, -1)
 		_blocked("A sealed round door. Three valve symbols, %d lit. The rest must be out there in the Deep Quiet." % progress.valves.size())
+		return
+	if WorldModel.tier(m) > int(progress.levels.drill):
+		dig_target = Vector2i(-1, -1)
+		_blocked("The drill skids off %s. It needs drill level %d. Old Brine's store can fix that." % [WorldModel.info(m).name.to_lower(), WorldModel.tier(m)])
 		return
 	if WorldModel.COLLECTIBLE.has(m) and cargo.size() >= progress.cargo_max():
 		dig_target = Vector2i(-1, -1)
@@ -214,6 +226,19 @@ func update(dt: float, direction: String) -> void:
 
 
 func _break_tile(target: Vector2i, m: int) -> void:
+	var item := _collect(target, m)
+	world.set_tile(target.x, target.y, WorldModel.Mat.WATER)
+	pos = target
+	events.append({"type": "break", "x": target.x, "y": target.y, "mat": m, "item": item})
+	dig_target = Vector2i(-1, -1)
+	dig_progress = 0.0
+	cooldown = BREAK_COOLDOWN
+	_after_move()
+
+
+## Side effects of removing one tile (drill or bomb): pickups, valves, stats.
+## Returns the cargo item added ({} if none, or if the hold was full).
+func _collect(target: Vector2i, m: int) -> Dictionary:
 	var item := {}
 	if m == WorldModel.Mat.CURIO:
 		var curio := Humor.random_curio(progress, rng, _cargo_curio_ids())
@@ -232,29 +257,132 @@ func _break_tile(target: Vector2i, m: int) -> void:
 			say("The valve turns with a deep groan. %d of 3. The whole seabed shivered." % progress.valves.size(), 4.0)
 	elif m == WorldModel.Mat.SCRAP:
 		item = {"kind": "scrap", "value": 0}
-		say("Scrap metal! Old Brine says it's 'roof-grade'. Old Brine says that about everything.", 3.0)
+		if not progress.has_flag("seen_scrap"):
+			progress.set_flag("seen_scrap")
+			say("Scrap metal! Old Brine buys it, and builds upgrades out of it. He says it's all 'roof-grade'.", 3.5)
 	elif int(WorldModel.info(m).value) > 0:
-		var kinds := {WorldModel.Mat.COPPER: "copper", WorldModel.Mat.GOLD: "gold", WorldModel.Mat.CRYSTAL: "crystal"}
-		item = {"kind": kinds.get(m, "ore"), "value": int(WorldModel.info(m).value)}
-		if m == WorldModel.Mat.CRYSTAL:
-			progress.stats.crystal_mined += 1
-			say("A lantern crystal! It hums. Pip is going to want to lick it. Do not let Pip lick it.", 3.5)
-	if not item.is_empty():
-		cargo.append(item)
-	world.set_tile(target.x, target.y, WorldModel.Mat.WATER)
-	pos = target
-	events.append({"type": "break", "x": target.x, "y": target.y, "mat": m, "item": item})
-	progress.stats.tiles_broken += 1
-	if m == WorldModel.Mat.COPPER or m == WorldModel.Mat.GOLD:
+		item = {"kind": WorldModel.ORE_KIND.get(m, "ore"), "value": int(WorldModel.info(m).value)}
 		progress.stats.ore_mined += 1
-		if m == WorldModel.Mat.COPPER:
-			progress.stats.copper_mined += 1
-		else:
-			progress.stats.gold_mined += 1
-	dig_target = Vector2i(-1, -1)
-	dig_progress = 0.0
-	cooldown = BREAK_COOLDOWN
-	_after_move()
+		match m:
+			WorldModel.Mat.COPPER:
+				progress.stats.copper_mined += 1
+			WorldModel.Mat.GOLD:
+				progress.stats.gold_mined += 1
+			WorldModel.Mat.CRYSTAL:
+				progress.stats.crystal_mined += 1
+				say("A lantern crystal! It hums. Pip is going to want to lick it. Do not let Pip lick it.", 3.5)
+			_:
+				var key: String = item.kind + "_mined"
+				progress.stats[key] = int(progress.stats.get(key, 0)) + 1
+				if int(progress.stats[key]) == 1:
+					say("First %s! Worth %d shells. The deep pays, if you're stubborn." % [WorldModel.info(m).name.to_lower(), int(item.value)], 4.0)
+	progress.stats.tiles_broken += 1
+	if not item.is_empty():
+		if cargo.size() >= progress.cargo_max():
+			return {}
+		cargo.append(item)
+	return item
+
+
+# --- Supplies: bombs, beacons, air -------------------------------------------------
+
+func heat_factor() -> float:
+	if not WorldModel.biome_at(pos.y).get("hot", false) or progress.gadgets.get("coolant", false):
+		return 1.0
+	return 1.0 + 0.75 * progress.damage_factor()
+
+
+func is_hot() -> bool:
+	return heat_factor() > 1.0
+
+
+## B: drop a bomb here. 2 s fuse, then a 3x3 blast that breaks almost anything.
+func drop_bomb() -> bool:
+	if at_surface() or result != Result.NONE:
+		return false
+	for b: Dictionary in bombs:
+		if b.x == pos.x and b.y == pos.y:
+			return false
+	if not progress.use_item("bomb"):
+		say("No bombs left. Old Brine sells them. Cheerfully. Too cheerfully.", 2.5)
+		return false
+	bombs.append({"x": pos.x, "y": pos.y, "fuse": BOMB_FUSE})
+	events.append({"type": "bomb_drop"})
+	return true
+
+
+func _update_bombs(dt: float) -> void:
+	for b: Dictionary in bombs.duplicate():
+		b.fuse = float(b.fuse) - dt
+		if float(b.fuse) > 0.0:
+			continue
+		bombs.erase(b)
+		var c := Vector2i(int(b.x), int(b.y))
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var t := c + Vector2i(dx, dy)
+				var m := world.get_tile(t.x, t.y)
+				if not WorldModel.bombable(t.x, t.y, m):
+					continue
+				_collect(t, m)
+				world.set_tile(t.x, t.y, WorldModel.Mat.WATER)
+		events.append({"type": "bomb", "x": c.x, "y": c.y})
+		var d := (pos - c).abs()
+		if maxi(d.x, d.y) <= 1:
+			_hurt(BOMB_DAMAGE, "KABOOM! You were a bit too close. Swim away from the fuse next time!")
+		if result != Result.NONE:
+			return
+
+
+## V: anchor a cable beacon here. Ride it home with cargo (and, with the Winch, start dives here).
+func place_beacon() -> bool:
+	if at_surface() or result != Result.NONE or depth() < 20:
+		return false
+	if progress.has_beacon(pos):
+		return false
+	if not progress.use_item("beacon"):
+		say("No cable beacons left. Old Brine has more. Old Brine always has more.", 2.5)
+		return false
+	progress.add_beacon(pos)
+	events.append({"type": "beacon_placed", "depth": depth()})
+	say("Cable beacon anchored at %d m. Come back here any time to ride the cable home." % depth(), 4.0)
+	return true
+
+
+func at_beacon() -> bool:
+	return not at_surface() and progress.has_beacon(pos)
+
+
+## Ride a beacon's cable home, cargo and all.
+func ride_cable() -> bool:
+	if not at_beacon() or result != Result.NONE:
+		return false
+	result = Result.CABLE
+	events.append({"type": "cable"})
+	return true
+
+
+## C: pop an air canister for +40% oxygen.
+func use_air() -> bool:
+	if at_surface() or result != Result.NONE or oxygen >= progress.oxygen_max() - 1.0:
+		return false
+	if not progress.use_item("air"):
+		return false
+	oxygen = minf(progress.oxygen_max(), oxygen + progress.oxygen_max() * 0.4)
+	_low_warned = 0
+	events.append({"type": "air"})
+	say("Psssht. Fresh canned air. Tastes faintly of tin and optimism.", 2.5)
+	return true
+
+
+## Starts this dive at a placed beacon instead of the dock (Cable Winch).
+func start_at(beacon: Vector2i) -> void:
+	if world.get_tile(beacon.x, beacon.y) != WorldModel.Mat.WATER:
+		world.set_tile(beacon.x, beacon.y, WorldModel.Mat.WATER)
+	pos = beacon
+	left_surface = true
+	max_depth = depth()
+	events.append({"type": "dive_started"})
 
 
 func _after_move() -> void:
@@ -281,6 +409,15 @@ func _check_treasure() -> void:
 		progress.stats.earned_dive += BELL_VALUE
 		events.append({"type": "bell", "amount": BELL_VALUE})
 		say("The ferry's brass bell! %d shells banked. It still rings. Mostly in B flat." % BELL_VALUE, 4.5)
+	if pos == WorldModel.PLUG and not progress.treasures.has(PLUG_ID):
+		progress.treasures.append(PLUG_ID)
+		for list: Array in [progress.artifacts, progress.discoveries]:
+			if not list.has(PLUG_ID):
+				list.append(PLUG_ID)
+		progress.shells += PLUG_VALUE
+		progress.stats.earned_dive += PLUG_VALUE
+		events.append({"type": "plug", "amount": PLUG_VALUE})
+		say("The bottom of the sea is... a bath plug. A giant brass bath plug. Labelled DO NOT PULL. You did not pull it. Probably. +%d shells." % PLUG_VALUE, 7.0)
 	if pos == WorldModel.MACHINE_HEART and not progress.treasures.has(HEART_ID):
 		progress.treasures.append(HEART_ID)
 		for list: Array in [progress.artifacts, progress.discoveries]:
@@ -311,7 +448,7 @@ func _update_crab(dt: float) -> void:
 	var dy := absf(pos.y - float(crab.y))
 	crab.alert = dy < 1.5 and dx < CRAB_ALERT_RANGE
 	if dx < 1.15 and dy < 0.8 and crab.cooldown == 0.0:
-		oxygen = maxf(0.0, oxygen - CRAB_DAMAGE)
+		oxygen = maxf(0.0, oxygen - CRAB_DAMAGE * progress.damage_factor())
 		crab.cooldown = CRAB_COOLDOWN
 		crab_hit_this_dive = true
 		progress.stats.crab_hits += 1
@@ -450,7 +587,7 @@ func _update_eel(c: Dictionary, dt: float) -> void:
 
 
 func _hurt(amount: float, text: String) -> void:
-	oxygen = maxf(0.0, oxygen - amount)
+	oxygen = maxf(0.0, oxygen - amount * progress.damage_factor())
 	events.append({"type": "creature_hit"})
 	say(text, 3.5)
 	if oxygen <= 0.0:

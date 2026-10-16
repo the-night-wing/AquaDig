@@ -10,6 +10,13 @@ var view_rect := Rect2()
 var darkness := 0.0
 var _t := 0.0
 var _ping_origin := Vector2.ZERO
+const GEM_GLOW := {
+	WorldModel.Mat.SAPPHIRE: Color(0.3, 0.55, 1.0),
+	WorldModel.Mat.RUBY: Color(1.0, 0.35, 0.25),
+	WorldModel.Mat.RELIC: Color(1.0, 0.85, 0.3),
+	WorldModel.Mat.STARMETAL: Color(0.85, 0.92, 1.0),
+	WorldModel.Mat.VOIDPEARL: Color(0.95, 0.6, 1.0),
+}
 
 
 func ping_at(world_pos: Vector2) -> void:
@@ -38,6 +45,10 @@ func _draw() -> void:
 				draw_circle(c, TS * (0.75 + 0.1 * pulse), Color(0.55, 0.45, 1.0, 0.10 + 0.08 * pulse))
 				draw_circle(c, TS * 0.42, Color(0.7, 0.6, 1.0, 0.16 + 0.1 * pulse))
 				_crystal(c)
+			elif GEM_GLOW.has(m):
+				var gc: Color = GEM_GLOW[m]
+				var gp := 0.5 + 0.5 * sin(_t * 1.8 + x * 1.3 + y * 0.7)
+				draw_circle(c, TS * 0.62, Color(gc, 0.10 + 0.07 * gp))
 			elif m == WorldModel.Mat.ANCIENT:
 				if (x * 7 + y * 3) % 4 == 0:
 					var glow2 := 0.35 + 0.25 * sin(_t * 0.8 + x + y)
@@ -75,8 +86,60 @@ func _draw() -> void:
 			draw_circle(hp, 26.0, Color(1.0, 0.45, 0.6, 0.18 + beat * 0.1))
 			draw_circle(hp, 13.0 + beat * 2.0, Color("ff7aa2"))
 			draw_circle(hp + Vector2(-4, -4), 4.0, Color(1, 1, 1, 0.7))
+	_draw_beacons()
+	_draw_bombs()
+	_draw_plug()
 	if sim.sonar_time > 0.0:
 		_sonar()
+
+
+func _draw_beacons() -> void:
+	for b: Array in sim.progress.beacons:
+		var p := Vector2(int(b[0]), int(b[1])) * TS + Vector2(TS * 0.5, TS * 0.5)
+		if p.y < view_rect.position.y - 900 or p.y > view_rect.end.y + 80:
+			continue
+		# The cable runs up toward the surface, fading into the dark.
+		for k in 12:
+			var a := p + Vector2(sin(_t + k) * 1.5, -k * 70.0)
+			var b2 := p + Vector2(sin(_t + k + 1) * 1.5, -(k + 1) * 70.0)
+			draw_line(a, b2, Color(0.9, 0.85, 0.6, 0.55 * (1.0 - k / 12.0)), 2.0)
+		var blink := 0.5 + 0.5 * sin(_t * 4.0)
+		draw_circle(p, 26.0, Color(1.0, 0.85, 0.3, 0.10 + 0.08 * blink))
+		Paint.ellipse(self, p + Vector2(0, -2), Vector2(9, 11), Color("ffb347"), 0.0, 2.0)
+		draw_circle(p + Vector2(0, -6), 3.0, Color(1, 1, 0.8, 0.6 + 0.4 * blink))
+		draw_line(p + Vector2(-7, 4), p + Vector2(7, 4), Color("6b4128"), 2.0)
+
+
+func _draw_bombs() -> void:
+	for b: Dictionary in sim.bombs:
+		var p := Vector2(int(b.x), int(b.y)) * TS + Vector2(TS * 0.5, TS * 0.6)
+		var fuse := float(b.fuse)
+		var urgent := fuse < 0.8
+		var flash := fmod(_t * (12.0 if urgent else 5.0), 1.0) < 0.5
+		draw_circle(p, 26.0 + (1.0 - fuse / DiveSim.BOMB_FUSE) * 20.0, Color(1.0, 0.4, 0.2, 0.08 if not flash else 0.16))
+		draw_circle(p, 11.0, Color("2b2b33"))
+		draw_circle(p + Vector2(-3, -3), 3.5, Color(1, 1, 1, 0.35))
+		draw_line(p + Vector2(4, -9), p + Vector2(9, -16), Color("c9a77c"), 2.0)
+		draw_circle(p + Vector2(9, -16), 3.0 if flash else 2.0, Color("ffef8a") if flash else Color("ff7a3d"))
+		# Warning ring: the 3x3 blast area.
+		draw_rect(Rect2(Vector2(int(b.x) - 1, int(b.y) - 1) * TS, Vector2(TS * 3, TS * 3)), Color(1.0, 0.45, 0.25, 0.5 if flash else 0.25), false, 2.0)
+
+
+## The very bottom: a giant brass bath plug on a chain. Obviously.
+func _draw_plug() -> void:
+	if sim.progress.treasures.has(DiveSim.PLUG_ID):
+		return
+	var p := Vector2(WorldModel.PLUG) * TS + Vector2(TS * 0.5, TS * 0.5)
+	if not view_rect.grow(TS * 6).has_point(p):
+		return
+	var pulse := 0.5 + 0.5 * sin(_t * 1.5)
+	draw_circle(p, 70.0, Color(1.0, 0.85, 0.4, 0.06 + 0.04 * pulse))
+	Paint.ellipse(self, p + Vector2(0, 8), Vector2(26, 9), Color("b8892a"), 0.0, 2.0)
+	Paint.ellipse(self, p, Vector2(22, 12), Color("f2c14e"), 0.0, 2.0)
+	draw_arc(p + Vector2(0, -16), 8.0, PI, TAU, 10, Color("b8892a"), 4.0)
+	for k in 6:
+		draw_circle(p + Vector2(0, -26 - k * 9), 4.0, Color(0.8, 0.7, 0.4, 0.9 - k * 0.12))
+	draw_string(ThemeDB.fallback_font, p + Vector2(-30, 34), "DO NOT PULL", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.85, 0.6, 0.9))
 
 
 func _crystal(c: Vector2) -> void:

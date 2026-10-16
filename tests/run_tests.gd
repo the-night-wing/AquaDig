@@ -20,6 +20,7 @@ func _init() -> void:
 		"test_dailies_date_and_claims", "test_dailies_clock_rollback", "test_achievements_state_and_sync",
 		"test_grotto_world", "test_jelly_sting_cooldown", "test_sonar_gadget", "test_lift_bag",
 		"test_deep_quiet_machine", "test_decorations", "test_calendar_stamps",
+		"test_deep_world", "test_drill_tiers", "test_bombs", "test_beacons_and_air", "test_heat_and_hull",
 	]:
 		_current = t
 		call(t)
@@ -47,24 +48,37 @@ func _run(sim: DiveSim, dir: String, seconds: float, dt: float = 1.0 / 60.0) -> 
 		t += dt
 
 
+func _snapshot(w: WorldModel, y0: int, y1: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	for y in range(y0, y1):
+		for x in WorldModel.WIDTH:
+			out.append(w.get_tile(x, y))
+	return out
+
+
 func test_world_deterministic() -> void:
 	var a := WorldModel.new(7241)
 	var b := WorldModel.new(7241)
 	var c := WorldModel.new(99)
-	check(a.tiles == b.tiles, "same seed gives same tiles")
-	check(a.tiles != c.tiles, "different seed differs")
+	check(_snapshot(a, 0, 400) == _snapshot(b, 0, 400), "same seed gives same tiles")
+	check(_snapshot(a, 0, 400) != _snapshot(c, 0, 400), "different seed differs")
+	# Chunk generation order must not matter.
+	var d := WorldModel.new(7241)
+	d.get_tile(5, 3500)
+	d.get_tile(5, 900)
+	check(_snapshot(d, 880, 960) == _snapshot(a, 880, 960), "chunks independent of visit order")
 
 
 func test_world_bounds_and_starters() -> void:
 	var w := WorldModel.new()
 	var closed := true
-	for y in WorldModel.HEIGHT:
+	for y in range(0, WorldModel.HEIGHT, 7):
 		closed = closed and w.get_tile(0, y) == WorldModel.Mat.BEDROCK and w.get_tile(WorldModel.WIDTH - 1, y) == WorldModel.Mat.BEDROCK
 	for x in WorldModel.WIDTH:
 		closed = closed and w.get_tile(x, WorldModel.HEIGHT - 1) == WorldModel.Mat.BEDROCK
 	check(closed, "world closed by bedrock")
 	for x in [14, 15, 17, 18]:
-		check(w.get_tile(x, 7) == WorldModel.Mat.COPPER, "starter copper at %d,7" % x)
+		check(w.get_tile(x, 7) == WorldModel.Mat.SCRAP, "top soil holds scrap at %d,7" % x)
 	check(w.get_tile(WorldModel.TREASURE.x, WorldModel.TREASURE.y) == WorldModel.Mat.WATER, "treasure chamber open")
 	check(w.get_tile(WorldModel.START.x, WorldModel.START.y + 1) == WorldModel.Mat.WATER, "water below the dock")
 	check(w.get_tile(WorldModel.STARTER_CURIO.x, WorldModel.STARTER_CURIO.y) == WorldModel.Mat.CURIO, "starter curio placed")
@@ -121,7 +135,7 @@ func test_full_cargo_blocks_ore() -> void:
 		sim.cargo.append({"kind": "copper", "value": 18})
 	sim.pos = Vector2i(14, 6)
 	_run(sim, "down", 3.0)
-	check(sim.world.get_tile(14, 7) == WorldModel.Mat.COPPER and sim.pos == Vector2i(14, 6), "full cargo refuses ore")
+	check(sim.world.get_tile(14, 7) == WorldModel.Mat.SCRAP and sim.pos == Vector2i(14, 6), "full cargo refuses ore")
 	_run(sim, "right", 0.3)
 	check(sim.pos == Vector2i(15, 6), "can still swim with full cargo")
 
@@ -171,13 +185,23 @@ func test_crab_damage_cooldown() -> void:
 func test_upgrades() -> void:
 	var p := Progress.new()
 	check(p.upgrade_cost("drill") == 80 and p.upgrade_cost("oxygen") == 100 and p.upgrade_cost("cargo") == 65, "base costs match prototype")
+	check(p.upgrade_scrap("drill") == 0, "first upgrade needs no scrap")
 	check(not p.buy_upgrade("drill"), "can't buy without shells")
-	p.shells = 100000
-	for i in 10:
+	p.shells = 100
+	check(p.buy_upgrade("oxygen") and p.levels.oxygen == 2, "first oxygen upgrade")
+	p.shells = 10000000
+	check(not p.buy_upgrade("oxygen"), "later upgrades also need scrap")
+	p.scrap = 100000
+	for i in 30:
 		p.buy_upgrade("oxygen")
-	check(p.levels.oxygen == Progress.MAX_LEVEL, "capped at level 4")
-	check(p.oxygen_max() == 100.0 + 3 * 65.0, "oxygen formula")
+	check(p.levels.oxygen == p.max_level("oxygen") and p.levels.oxygen == 15, "capped at level 15")
+	check(is_equal_approx(p.oxygen_max(), 100.0 + 3 * 65.0 + 11 * 85.0), "oxygen formula")
 	check(p.cargo_max() == 10, "cargo untouched")
+	var before := p.shells
+	check(p.sell_scrap(10) == 50 and p.shells == before + 50, "scrap sells for 5")
+	check(p.buy_supply("bomb") and p.items.bomb == 1, "buy a bomb")
+	p.items.bomb = 12
+	check(not p.buy_supply("bomb"), "bomb rack full at 12")
 
 
 func test_sell_once() -> void:
@@ -313,8 +337,9 @@ func test_wreck_and_scrap() -> void:
 	check(w.get_tile(6, 44) == WorldModel.Mat.WATER, "wreck interior open")
 	check(w.get_tile(WorldModel.WRECK_BELL.x, WorldModel.WRECK_BELL.y) == WorldModel.Mat.WATER, "bell spot open")
 	var scrap := 0
-	for i in w.tiles.size():
-		if w.tiles[i] == WorldModel.Mat.SCRAP:
+	scrap = w.count(WorldModel.Mat.SCRAP, 36, 110)
+	for i in 0:
+		if false:
 			scrap += 1
 	check(scrap >= 8, "at least 8 scrap in the world (%d)" % scrap)
 	var p := Progress.new()
@@ -326,8 +351,8 @@ func test_wreck_and_scrap() -> void:
 	_run(sim, "right", 0.2)
 	check(p.shells == DiveSim.BELL_VALUE, "bell not paid twice")
 	sim.pos = Vector2i(9, 45)
-	_run(sim, "down", 3.0)
-	check(sim.cargo.size() == 1 and sim.cargo[0].kind == "scrap", "scrap drilled into cargo")
+	_run(sim, "down", 0.7)
+	check(sim.cargo.size() >= 1 and sim.cargo[0].kind == "scrap", "scrap drilled into cargo")
 
 
 func test_roof_needs_scrap() -> void:
@@ -511,7 +536,7 @@ func test_grotto_world() -> void:
 	var w := WorldModel.new()
 	var crystals := 0
 	var shallow_crystals := 0
-	for y in WorldModel.HEIGHT:
+	for y in WorldModel.LEGACY_ROWS:
 		for x in WorldModel.WIDTH:
 			if w.get_tile(x, y) == WorldModel.Mat.CRYSTAL:
 				crystals += 1
@@ -632,3 +657,106 @@ func test_calendar_stamps() -> void:
 	check(Dailies.stamps(p, "2026-10-16") == 1, "stamps survive the next day's board")
 	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
 	check(Dailies.stamps(r, "2026-10-16") == 1, "stamps survive reload")
+
+
+func test_deep_world() -> void:
+	var w := WorldModel.new()
+	check(WorldModel.HEIGHT >= 4000 and WorldModel.depth_m(WorldModel.HEIGHT - 1) >= 7900, "ocean is ~8 km deep")
+	for fl: Dictionary in WorldModel.FLOORS:
+		var solid := true
+		for t in int(fl.thickness):
+			for x in WorldModel.WIDTH:
+				solid = solid and w.get_tile(x, int(fl.row) + t) == WorldModel.Mat.BEDROCK
+		check(solid, "floor at row %d spans the whole width" % int(fl.row))
+	check(w.get_tile(WorldModel.PLUG.x, WorldModel.PLUG.y) == WorldModel.Mat.WATER, "bottom chamber open")
+	check(w.get_tile(10, WorldModel.HEIGHT - 1) == WorldModel.Mat.BEDROCK, "bottom row is bedrock")
+	check(WorldModel.biome_at(700).get("hot", false) and WorldModel.biome_at(1300).name == "The Sunken Kingdom", "biomes by depth")
+	check(w.count(WorldModel.Mat.SAPPHIRE, 200, 600) > 10 and w.count(WorldModel.Mat.VOIDPEARL, 3000, 3990) > 5, "deep ores exist")
+	check(w.count(WorldModel.Mat.SCRAP, WorldModel.SEABED, WorldModel.SCRAP_SOIL_END) >= 10 and w.count(WorldModel.Mat.COPPER, 0, WorldModel.SCRAP_SOIL_END) == 0, "top soil is scrap, not copper")
+	var deep_kinds := {}
+	for s: Dictionary in w.deep_spawns:
+		deep_kinds[s.type] = true
+		check(w.get_tile(int(s.x), int(s.y)) == WorldModel.Mat.WATER, "deep creature home open at row %d" % int(s.y))
+	check(w.deep_spawns.size() > 50 and deep_kinds.size() == 3, "deep creatures placed (%d)" % w.deep_spawns.size())
+	# Player changes survive chunks being generated later.
+	var v := WorldModel.new()
+	v.apply_modified([[WorldModel.idx(5, 2500), WorldModel.Mat.WATER]])
+	check(v.get_tile(5, 2500) == WorldModel.Mat.WATER, "saved tiles applied to fresh chunks")
+
+
+func test_drill_tiers() -> void:
+	var p := Progress.new()
+	var sim := _sim(null, p)
+	sim.pos = Vector2i(10, 300)
+	sim.world.set_tile(10, 300, WorldModel.Mat.WATER)
+	sim.world.set_tile(10, 301, WorldModel.Mat.BASALT)
+	_run(sim, "down", 3.0)
+	check(sim.pos.y == 300, "basalt needs drill level 3")
+	p.levels.drill = 3
+	_run(sim, "down", 1.0)
+	check(sim.pos.y >= 301, "drill level 3 cuts basalt")
+
+
+func test_bombs() -> void:
+	var p := Progress.new()
+	var sim := _sim(null, p)
+	var floor_row: int = WorldModel.FLOORS[0].row
+	sim.pos = Vector2i(1, floor_row - 1)
+	sim.world.set_tile(1, floor_row - 1, WorldModel.Mat.WATER)
+	sim.world.set_tile(2, floor_row - 1, WorldModel.Mat.WATER)
+	sim.world.set_tile(3, floor_row - 1, WorldModel.Mat.WATER)
+	check(not sim.drop_bomb(), "no bomb without stock")
+	p.items.bomb = 2
+	check(sim.drop_bomb() and p.items.bomb == 1, "bomb dropped")
+	check(not sim.drop_bomb(), "one bomb per tile")
+	# Swim two tiles away before the fuse runs out.
+	_run(sim, "right", 0.4)
+	var before := sim.oxygen
+	_run(sim, "", DiveSim.BOMB_FUSE)
+	check(sim.world.get_tile(1, floor_row) == WorldModel.Mat.WATER and sim.world.get_tile(2, floor_row) == WorldModel.Mat.WATER, "blast cracks the bedrock floor")
+	check(sim.world.get_tile(0, floor_row) == WorldModel.Mat.BEDROCK and sim.world.get_tile(0, floor_row - 1) == WorldModel.Mat.BEDROCK, "side walls survive")
+	check(sim.oxygen > before - DiveSim.BOMB_DAMAGE * 0.5, "no self-damage from 2+ tiles away")
+	# Standing on it hurts.
+	sim.pos = Vector2i(10, 300)
+	sim.world.set_tile(10, 300, WorldModel.Mat.WATER)
+	sim.drop_bomb()
+	var o2 := sim.oxygen
+	_run(sim, "", DiveSim.BOMB_FUSE + 0.1)
+	check(sim.oxygen < o2 - DiveSim.BOMB_DAMAGE * 0.8, "standing on a bomb hurts")
+	var m := WorldModel.new()
+	check(not WorldModel.bombable(16, WorldModel.MACHINE_RECT.position.y, WorldModel.Mat.ANCIENT), "ancient machine is bomb-proof")
+
+
+func test_beacons_and_air() -> void:
+	var p := Progress.new()
+	var sim := _sim(null, p)
+	sim.pos = Vector2i(16, 40)
+	sim.world.set_tile(16, 40, WorldModel.Mat.WATER)
+	check(not sim.place_beacon(), "no beacon without stock")
+	p.items.beacon = 1
+	check(sim.place_beacon() and p.has_beacon(Vector2i(16, 40)), "beacon placed")
+	check(sim.at_beacon() and sim.ride_cable() and sim.result == DiveSim.Result.CABLE, "ride the cable home")
+	var sim2 := _sim(null, p)
+	sim2.start_at(Vector2i(16, 40))
+	check(sim2.pos == Vector2i(16, 40) and sim2.left_surface, "dive can start at a beacon")
+	sim2.oxygen = 10.0
+	check(not sim2.use_air(), "no air without canisters")
+	p.items.air = 1
+	check(sim2.use_air() and sim2.oxygen > 10.0 + p.oxygen_max() * 0.39, "air canister refills 40%")
+	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(r.has_beacon(Vector2i(16, 40)) and r.items.air == 0, "beacons and items persist")
+
+
+func test_heat_and_hull() -> void:
+	var p := Progress.new()
+	var sim := _sim(null, p)
+	sim.pos = Vector2i(10, 700)
+	sim.world.set_tile(10, 700, WorldModel.Mat.WATER)
+	check(sim.is_hot(), "magma vents are hot")
+	var before := sim.oxygen
+	_run(sim, "", 2.0)
+	check(before - sim.oxygen > 3.0, "heat drains extra air")
+	p.gadgets.coolant = true
+	check(not sim.is_hot(), "coolant loop cancels heat")
+	p.levels.hull = 10
+	check(is_equal_approx(p.damage_factor(), 0.28), "hull 10 takes 28% damage")

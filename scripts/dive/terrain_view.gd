@@ -33,7 +33,7 @@ func _draw() -> void:
 	var x1 := mini(WorldModel.WIDTH, _window.end.x)
 	var y1 := mini(WorldModel.HEIGHT, _window.end.y)
 	for y in range(y0, y1):
-		var shade := clampf(float(y) / WorldModel.HEIGHT, 0.0, 1.0) * 0.45
+		var shade := clampf(float(y) / 200.0, 0.0, 1.0) * 0.45
 		for x in range(x0, x1):
 			var m := world.get_tile(x, y)
 			if m == WorldModel.Mat.WATER:
@@ -56,6 +56,54 @@ func _draw_tile(x: int, y: int, m: int, shade: float) -> void:
 				draw_circle(dp, 1.6, base.darkened(0.18))
 			if world.get_tile(x, y - 1) == WorldModel.Mat.WATER and y > WorldModel.SEABED and h > 0.55:
 				_kelp(p + Vector2(TS * (0.2 + h * 0.6), 0), h)
+		WorldModel.Mat.BASALT, WorldModel.Mat.SAPPHIRE:
+			var bas := Color("3f4a5c").lerp(Color("47526a"), v)
+			draw_rect(r, bas)
+			for k in 3:
+				var lx := p.x + 8 + k * 12 + h * 3
+				draw_line(Vector2(lx, p.y + 2), Vector2(lx, p.y + TS - 2), bas.darkened(0.3), 2.0)
+			if m == WorldModel.Mat.SAPPHIRE:
+				_gem(c + Vector2(-6, -4), 8.0, Color("3d7bff"), 6)
+				_gem(c + Vector2(8, 8), 6.0, Color("6fa8ff"), 6)
+		WorldModel.Mat.OBSIDIAN, WorldModel.Mat.RUBY:
+			var obs := Color("1d1626").lerp(Color("261c33"), v)
+			draw_rect(r, obs)
+			draw_line(p + Vector2(4, TS - 6), p + Vector2(TS - 8, 6 + h * 8), Color(0.6, 0.45, 0.9, 0.45), 2.0)
+			if m == WorldModel.Mat.RUBY:
+				draw_circle(c, 13.0, Color(1.0, 0.45, 0.2, 0.25))
+				_gem(c, 9.0, Color("e0303f"), 5)
+		WorldModel.Mat.BRICK, WorldModel.Mat.RELIC:
+			var br := Color("5f7a62").lerp(Color("6b8a6e"), v)
+			draw_rect(r, br)
+			for row in 3:
+				var by := p.y + row * 13.3
+				draw_line(Vector2(p.x, by), Vector2(p.x + TS, by), br.darkened(0.35), 1.5)
+				var off := 10.0 if row % 2 == 0 else 0.0
+				for k in 2:
+					var bx := p.x + off + k * 20
+					draw_line(Vector2(bx, by), Vector2(bx, by + 13.3), br.darkened(0.35), 1.5)
+			if m == WorldModel.Mat.RELIC:
+				# A tiny golden crown.
+				var cr := c + Vector2(0, 2)
+				draw_colored_polygon(PackedVector2Array([cr + Vector2(-11, 7), cr + Vector2(11, 7), cr + Vector2(11, -5), cr + Vector2(5, 1), cr + Vector2(0, -9), cr + Vector2(-5, 1), cr + Vector2(-11, -5)]), Color("ffd34d"))
+				draw_circle(cr + Vector2(0, 3), 2.5, Color("e0303f"))
+		WorldModel.Mat.HADAL, WorldModel.Mat.STARMETAL:
+			var hd := Color("101a2e").lerp(Color("16223a"), v)
+			draw_rect(r, hd)
+			for k in 5:
+				draw_circle(p + Vector2(fmod(h * 97.0 * (k + 1), TS - 4) + 2, fmod(h * 53.0 * (k + 2), TS - 4) + 2), 1.3, Color(0.5, 0.6, 0.8, 0.5))
+			if m == WorldModel.Mat.STARMETAL:
+				_star(c + Vector2(-5, -3), 9.0, Color("e8f4ff"))
+				_star(c + Vector2(9, 9), 5.0, Color("bcd8ff"))
+		WorldModel.Mat.ABYSSITE, WorldModel.Mat.VOIDPEARL:
+			var ab := Color("24123a").lerp(Color("2d1747"), v)
+			draw_rect(r, ab)
+			draw_arc(c + Vector2(h * 6 - 3, 0), 12.0, h * 3.0, h * 3.0 + 3.5, 10, Color(0.75, 0.5, 1.0, 0.45), 2.0)
+			if m == WorldModel.Mat.VOIDPEARL:
+				draw_circle(c, 10.0, Color("f2e8ff"))
+				draw_circle(c + Vector2(-3, -3), 3.5, Color(1, 1, 1, 0.9))
+				draw_arc(c, 10.0, 0.4, 2.2, 10, Color("ff9be4"), 2.0)
+				draw_arc(c, 10.0, 3.5, 5.2, 10, Color("8fe9ff"), 2.0)
 		WorldModel.Mat.ANCIENT:
 			var plate := Color("23434a")
 			draw_rect(r, plate)
@@ -188,3 +236,23 @@ static func _hash(x: int, y: int) -> float:
 	var n := (x * 374761393 + y * 668265263) & 0x7FFFFFFF
 	n = ((n ^ (n >> 13)) * 1274126177) & 0x7FFFFFFF
 	return float(n % 1000) / 1000.0
+
+
+func _gem(c: Vector2, s: float, col: Color, sides: int) -> void:
+	var pts := PackedVector2Array()
+	for i in sides:
+		var a := TAU * i / sides - PI / 2.0
+		pts.append(c + Vector2(cos(a), sin(a)) * s)
+	draw_colored_polygon(pts, col)
+	draw_colored_polygon(PackedVector2Array([pts[0], pts[1], c]), col.lightened(0.4))
+	var closed := pts.duplicate()
+	closed.append(pts[0])
+	draw_polyline(closed, col.darkened(0.5), 1.5)
+
+
+func _star(c: Vector2, s: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var a := TAU * i / 10.0 - PI / 2.0
+		pts.append(c + Vector2(cos(a), sin(a)) * (s if i % 2 == 0 else s * 0.45))
+	draw_colored_polygon(pts, col)

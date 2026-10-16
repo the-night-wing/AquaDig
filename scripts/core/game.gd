@@ -14,6 +14,8 @@ var rng := RandomNumberGenerator.new()
 var active_sim: DiveSim = null
 ## Scenes queued for the home screen: {"title": String, "lines": Array}.
 var home_queue: Array = []
+## Beacon chosen on the dive-start screen (Cable Winch), consumed by the next dive.
+var next_dive_beacon := Vector2i(-1, -1)
 ## Store achievements adapter; the base class is a harmless offline no-op.
 var platform: PlatformAchievements = AndroidPlayGames.new() if OS.get_name() == "Android" else PlatformAchievements.new()
 
@@ -97,10 +99,13 @@ func queue_story(key: String, title: String = "") -> void:
 		home_queue.append({"title": title, "lines": lines})
 
 
-func start_dive() -> DiveSim:
+## Starts (or resumes) a dive; `beacon` (if given and the Winch is owned) starts it there.
+func start_dive(beacon: Vector2i = Vector2i(-1, -1)) -> DiveSim:
 	var sim := DiveSim.new(world, progress)
 	if progress.dive is Dictionary:
 		sim.load_dict(progress.dive)
+	elif beacon.x >= 0 and progress.gadgets.get("winch", false) and progress.has_beacon(beacon):
+		sim.start_at(beacon)
 	active_sim = sim
 	return sim
 
@@ -126,6 +131,8 @@ func finish_dive(sim: DiveSim) -> void:
 	else:
 		if sim.result == DiveSim.Result.LIFTED:
 			lines.append({"speaker": "Old Brine", "text": "Came up on the lift bag, eh? Bag's deflated, cargo's dry. I'll patch it for the next dive, free of charge. This once. Every time."})
+		elif sim.result == DiveSim.Result.CABLE:
+			lines.append({"speaker": "Old Brine", "text": "Winched you up the beacon cable. Took forty minutes and my whole arm. You owe me a sandwich."})
 		progress.stats.safe_returns += 1
 		var sellable: Array = []
 		var scrap_n := 0
@@ -209,6 +216,13 @@ func on_heart_found() -> void:
 	save_game()
 
 
+func on_plug_found() -> void:
+	progress.set_flag("the_plug")
+	progress.add_journal("the_plug", "The Bottom of Everything", "Eight kilometres down, past the fire and the kingdom and the trench: a giant brass bath plug on a chain. Labelled DO NOT PULL. Miso did not pull it. The tide went out a little early that evening. Unrelated, surely.")
+	queue_story("plug", "The Bottom of Everything")
+	save_game()
+
+
 func on_bell_found() -> void:
 	progress.add_journal("ferry_bell", "The Ferry Bell", "Brought up the ferry's brass bell. Pip rings it for dinner now. Every dinner. Loudly.")
 	queue_story("bell", "Ding")
@@ -282,6 +296,9 @@ func _setup_input() -> void:
 		"dock": [KEY_E, KEY_ENTER],
 		"sonar": [KEY_Q, KEY_F],
 		"lift": [KEY_L],
+		"bomb": [KEY_B],
+		"beacon": [KEY_V],
+		"air": [KEY_C],
 	}
 	for action: String in binds:
 		if not InputMap.has_action(action):

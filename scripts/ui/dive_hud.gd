@@ -7,6 +7,7 @@ signal pause_toggled(paused: bool)
 signal rescue_requested
 signal sonar_pressed
 signal lift_pressed
+signal item_pressed(key: String)
 
 var root: Control
 var _oxygen_bar: ProgressBar
@@ -21,6 +22,8 @@ var _radio_text: Label
 var _dock_button: Button
 var _sonar_button: Button
 var _lift_button: Button
+var _item_buttons: Dictionary = {}
+const ITEM_LABELS := {"bomb": "BOMB", "beacon": "BEACON", "air": "AIR"}
 var _can_lift := false
 var _pause_menu: Control
 var _radio_time := 0.0
@@ -136,6 +139,22 @@ func _ready() -> void:
 	_lift_button.visible = false
 	root.add_child(_lift_button)
 
+	# Supplies bar above the left/right arrows.
+	var ix := 22
+	for key: String in ["bomb", "beacon", "air"]:
+		var k := key
+		var ib := UiKit.secondary(UiKit.button(ITEM_LABELS[key], func() -> void: item_pressed.emit(k), 48))
+		ib.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		ib.offset_left = ix
+		ib.offset_right = ix + 82
+		ib.offset_top = -196
+		ib.offset_bottom = -148
+		ib.add_theme_font_size_override("font_size", 14)
+		ib.visible = false
+		root.add_child(ib)
+		_item_buttons[key] = ib
+		ix += 88
+
 	var pad := preload("res://scripts/ui/touch_pad.gd").new()
 	add_child(pad)
 
@@ -156,7 +175,8 @@ func refresh(sim: DiveSim, delta: float) -> void:
 	elif ratio < 0.55:
 		col = UiKit.ACCENT
 	_fill_style.bg_color = col
-	_depth_label.text = "Depth %d m" % sim.depth()
+	_depth_label.text = "Depth %d m%s" % [sim.depth(), "  HOT!" if sim.is_hot() else ""]
+	_depth_label.add_theme_color_override("font_color", UiKit.WARN if sim.is_hot() else UiKit.TEXT)
 	_cargo_label.text = "Cargo %d/%d" % [sim.cargo.size(), p.cargo_max()]
 	_cargo_label.add_theme_color_override("font_color", UiKit.WARN if sim.cargo.size() >= p.cargo_max() else UiKit.TEXT)
 	_shells_label.text = "%d shells" % p.shells
@@ -169,6 +189,14 @@ func refresh(sim: DiveSim, delta: float) -> void:
 	_can_lift = sim.can_lift()
 	_lift_button.visible = _can_lift and _pause_menu == null and sim.depth() >= 20
 	_dock_button.text = "Dock & sell (%d)" % sim.cargo_value() if not sim.cargo.is_empty() else "Dock at home"
+	if sim.at_beacon() and sim.result == DiveSim.Result.NONE and _pause_menu == null:
+		_dock_button.visible = true
+		_dock_button.text = "Ride cable home"
+	for key: String in _item_buttons:
+		var n := int(p.items.get(key, 0))
+		var ib: Button = _item_buttons[key]
+		ib.visible = n > 0 and not sim.at_surface() and _pause_menu == null and sim.result == DiveSim.Result.NONE
+		ib.text = "%s %d" % [ITEM_LABELS[key], n]
 	if _radio_time > 0.0:
 		_radio_time -= delta
 		_radio_panel.modulate.a = clampf(_radio_time, 0.0, 1.0)

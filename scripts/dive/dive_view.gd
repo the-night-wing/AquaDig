@@ -32,7 +32,8 @@ var _glow: Node2D
 
 func _ready() -> void:
 	var resumed: bool = Game.progress.dive is Dictionary
-	sim = Game.start_dive()
+	sim = Game.start_dive(Game.next_dive_beacon)
+	Game.next_dive_beacon = Vector2i(-1, -1)
 
 	_tint = CanvasModulate.new()
 	add_child(_tint)
@@ -84,6 +85,7 @@ func _ready() -> void:
 	hud.dock_pressed.connect(_dock)
 	hud.sonar_pressed.connect(_ping)
 	hud.lift_pressed.connect(func() -> void: sim.lift())
+	hud.item_pressed.connect(_use_item)
 	hud.pause_toggled.connect(func(on: bool) -> void:
 		_paused = on
 		if on:
@@ -139,11 +141,17 @@ func _process(delta: float) -> void:
 	# Polled (not _input) so touch buttons and injected actions behave the same as keys.
 	if Input.is_action_just_pressed("pause") and not _ending:
 		hud.set_paused(not hud.is_paused())
+	elif Input.is_action_just_pressed("bomb") and not _paused:
+		_use_item("bomb")
+	elif Input.is_action_just_pressed("beacon") and not _paused:
+		_use_item("beacon")
+	elif Input.is_action_just_pressed("air") and not _paused:
+		_use_item("air")
 	elif Input.is_action_just_pressed("lift") and not _paused:
 		sim.lift()
 	elif Input.is_action_just_pressed("sonar") and not _paused:
 		_ping()
-	elif Input.is_action_just_pressed("dock") and not _paused and sim.at_surface():
+	elif Input.is_action_just_pressed("dock") and not _paused and (sim.at_surface() or sim.at_beacon()):
 		_dock()
 	if not _paused and not _ending:
 		_accum += minf(delta, 0.25)
@@ -174,12 +182,14 @@ func _process(delta: float) -> void:
 	var vs := get_viewport_rect().size / _camera.zoom
 	var view := Rect2(_camera.get_screen_center_position() - vs * 0.5, vs)
 	_terrain.update_window(view)
+	_backdrop.update_window(view)
 	_actors.view_rect = view
 	_shake = maxf(0.0, _shake - delta * 2.5)
 	var amp := _shake * (3.0 if Game.progress.prefs.reduced_shake else 10.0)
 	_camera.offset = Vector2(randf_range(-amp, amp), randf_range(-amp, amp))
 	var depth_t := clampf(float(sim.pos.y - WorldModel.SEABED) / 100.0, 0.0, 1.0)
-	_tint.color = Color(1, 1, 1).lerp(Color(0.62, 0.68, 0.85), depth_t)
+	var biome_tint: Color = WorldModel.biome_at(int(_sub.position.y / TS)).get("tint", Color.WHITE)
+	_tint.color = Color(1, 1, 1).lerp(Color(0.62, 0.68, 0.85), depth_t) * biome_tint
 	_update_darkness(view)
 	hud.refresh(sim, delta)
 
@@ -188,12 +198,12 @@ func _process(delta: float) -> void:
 ## and a sonar ping briefly lifts it.
 func _update_darkness(view: Rect2) -> void:
 	var row := _sub.position.y / TS
-	var dark := clampf((row - WorldModel.GROTTO_ROW) / 6.0, 0.0, 1.0) * 0.92
+	var dark := clampf((row - WorldModel.GROTTO_ROW) / 6.0, 0.0, 1.0) * 0.86
 	var mat := _dark.material as ShaderMaterial
 	var screen := get_viewport().get_canvas_transform() * _sub.position
 	mat.set_shader_parameter("rect_size", _dark.size)
 	mat.set_shader_parameter("light_pos", screen)
-	mat.set_shader_parameter("radius", TS * 3.4 * _camera.zoom.x)
+	mat.set_shader_parameter("radius", TS * (3.4 + minf(1.6, float(Game.progress.levels.get("hull", 1)) * 0.0 + float(Game.progress.levels.oxygen) * 0.1)) * _camera.zoom.x)
 	mat.set_shader_parameter("strength", dark)
 	mat.set_shader_parameter("flash", clampf(sim.sonar_time / DiveSim.SONAR_TIME, 0.0, 1.0) * 0.55)
 	_dark.visible = dark > 0.01
@@ -296,6 +306,23 @@ func _handle_events() -> void:
 				Sfx.play("warn")
 			"depth_record":
 				sim.say("New personal record: %d m! Pip will want to hear about this." % int(e.depth), 3.0)
+			"cable":
+				_start_rescue(true, "Hooked onto the beacon cable. Far above, Old Brine starts cranking. And complaining.")
+			"bomb_drop":
+				Sfx.play("click", 0.6)
+				sim.say("Fuse lit! Swim at least two tiles away!", 2.0)
+			"bomb":
+				_explode(Vector2(int(e.x), int(e.y)) * TS + Vector2(TS, TS) * 0.5)
+			"beacon_placed":
+				Sfx.play("radio", 0.8)
+				done.append_array(Game.game_event("beacon"))
+			"air":
+				Sfx.play("splash", 1.6)
+			"plug":
+				Sfx.play("treasure", 0.5)
+				_shake = 1.5
+				Game.on_plug_found()
+				done.append_array(Game.game_event("plug"))
 			"lift":
 				_start_rescue(true)
 			"rescue":
@@ -369,6 +396,9 @@ func _float_text(at: Vector2, text: String, color: Color) -> void:
 
 
 func _dock() -> void:
+	if not _ending and sim.at_beacon():
+		sim.ride_cable()
+		return
 	if _ending or not sim.at_surface() or sim.result != DiveSim.Result.NONE:
 		return
 	_ending = true
@@ -378,18 +408,21 @@ func _dock() -> void:
 	finished.emit()
 
 
-func _start_rescue(lifted: bool = false) -> void:
+func _start_rescue(lifted: bool = false, text: String = "") -> void:
 	if _ending:
 		return
 	_ending = true
 	hud.set_paused(false)
 	Sfx.play("splash" if lifted else "rescue")
-	sim.say("Lift bag inflated! Going up, cargo and all. Whee." if lifted else "Rescue buoy deployed! Hold on to your whiskers...", 3.0)
+	if text == "":
+		text = "Lift bag inflated! Going up, cargo and all. Whee." if lifted else "Rescue buoy deployed! Hold on to your whiskers..."
+	sim.say(text, 3.0)
 	_sub.rescued = true
 	_sub.lift_bag = lifted
 	var tw := create_tween()
 	tw.tween_interval(0.6)
-	tw.tween_property(_sub, "position", _tile_center(WorldModel.START), 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var rise := clampf(float(sim.pos.y) / 60.0, 2.2, 6.0)
+	tw.tween_property(_sub, "position", _tile_center(WorldModel.START), rise).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_interval(0.4)
 	tw.tween_callback(func() -> void:
 		Game.finish_dive(sim)
@@ -415,3 +448,50 @@ func _update_tutorial() -> void:
 	if flag != "":
 		p.set_flag(flag)
 		hud.show_radio({"speaker": "Tip", "text": tip}, true)
+
+
+func _use_item(key: String) -> void:
+	if _paused or _ending:
+		return
+	match key:
+		"bomb":
+			sim.drop_bomb()
+		"beacon":
+			if not sim.place_beacon() and sim.depth() < 20 and Game.progress.items.get("beacon", 0) > 0:
+				sim.say("Too shallow for a beacon. The dock is right there.", 2.0)
+		"air":
+			sim.use_air()
+
+
+func _explode(at: Vector2) -> void:
+	_shake = 1.6
+	Sfx.play("hit", 0.4)
+	Sfx.play("break_hard", 0.6)
+	for k in 3:
+		var p := CPUParticles2D.new()
+		p.position = at
+		p.one_shot = true
+		p.amount = 28
+		p.lifetime = 0.8
+		p.explosiveness = 1.0
+		p.spread = 180.0
+		p.initial_velocity_min = 80.0
+		p.initial_velocity_max = 260.0
+		p.damping_min = 60.0
+		p.damping_max = 120.0
+		p.scale_amount_min = 4.0
+		p.scale_amount_max = 9.0
+		p.color = [Color("ffef8a"), Color("ff8a3d"), Color("7d7d85")][k]
+		add_child(p)
+		p.emitting = true
+		p.finished.connect(p.queue_free)
+	var flash := Polygon2D.new()
+	flash.polygon = Paint.ellipse_points(Vector2.ZERO, Vector2(TS * 1.8, TS * 1.8))
+	flash.color = Color(1, 0.9, 0.6, 0.7)
+	flash.position = at
+	flash.z_index = 30
+	add_child(flash)
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "scale", Vector2(1.6, 1.6), 0.25)
+	tw.parallel().tween_property(flash, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(flash.queue_free)

@@ -73,7 +73,7 @@ func _ready() -> void:
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_hint_label)
 
-	var dive := UiKit.button("Dive!", func() -> void: dive_requested.emit(), 68)
+	var dive := UiKit.button("Dive!", _on_dive, 68)
 	dive.add_theme_font_size_override("font_size", 28)
 	col.add_child(dive)
 
@@ -83,7 +83,7 @@ func _ready() -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	col.add_child(grid)
 	var buttons := [
-		["Family", _open_goals], ["Workshop", _open_workshop], ["Net", _open_net], ["Board", _open_board],
+		["Family", _open_goals], ["Store", _open_store], ["Net", _open_net], ["Board", _open_board],
 		["Scrapbook", _open_scrapbook], ["Trophies", _open_trophies], ["Calendar", _open_calendar], ["Settings", _open_settings],
 	]
 	for b: Array in buttons:
@@ -155,7 +155,7 @@ func _what_next() -> String:
 		return "The fishing net is full. Collect it before the fish unionize."
 	for key: String in ["drill", "oxygen", "cargo"]:
 		if p.can_buy_upgrade(key):
-			return "Old Brine can upgrade your %s in the Workshop." % key
+			return "Old Brine can upgrade your %s in the Store." % key
 	if not p.treasures.has(DiveSim.TREASURE_ID) and int(p.stats.deepest_m) >= 30:
 		return "Rumor says a crab guards something shiny around 38 m, to the east."
 	if g.is_empty():
@@ -367,72 +367,17 @@ func _open_decor() -> void:
 	box.add_child(UiKit.secondary(UiKit.button("Back to Family Goals", _open_goals, 46)))
 
 
-func _open_workshop() -> void:
-	var box := _open("Old Brine's Workshop")
-	var p := Game.progress
-	var info := {
-		"drill": ["Round Drill", "Bigger, faster burr. Chews rock instead of politely asking."],
-		"oxygen": ["Oxygen Tank", "+65 seconds of air per level."],
-		"cargo": ["Cargo Hold", "+8 slots for ore and odd things."],
-	}
-	for key: String in ["drill", "oxygen", "cargo"]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		box.add_child(row)
-		var v := VBoxContainer.new()
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(v)
-		v.add_child(UiKit.label("%s  Lv %d/%d" % [info[key][0], p.levels[key], Progress.MAX_LEVEL], 20, UiKit.ACCENT))
-		v.add_child(UiKit.label(info[key][1], 15, UiKit.MUTED, true))
-		var maxed: bool = p.levels[key] >= Progress.MAX_LEVEL
-		var b := UiKit.button("MAX" if maxed else "%d" % p.upgrade_cost(key), func() -> void:
-			if Game.progress.buy_upgrade(key):
-				Sfx.play("buy")
-				var done := Game.game_event("upgrade", {"key": key})
-				Game.save_game()
-				Game.notify_changed()
-				if not done.is_empty():
-					Game.home_queue.append({"title": "Objectives", "lines": done})
-					_close_modal()
-					_play_next_scene()
-				else:
-					_open_workshop(), 52)
-		b.custom_minimum_size.x = 96
-		b.disabled = not p.can_buy_upgrade(key)
-		row.add_child(b)
-	var gadget_info := [
-		["sonar", "Sonar Ping", "Press Q / PING to reveal ore and creatures nearby. Lights up the dark grotto for a moment."],
-		["lift_bag", "Lift Bag", "Once per dive, below 20 m: press L / LIFT to float straight home and KEEP your cargo."],
-	]
-	for gi: Array in gadget_info:
-		var gkey: String = gi[0]
-		var srow := HBoxContainer.new()
-		srow.add_theme_constant_override("separation", 10)
-		box.add_child(srow)
-		var sv := VBoxContainer.new()
-		sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		srow.add_child(sv)
-		var owned: bool = p.gadgets.get(gkey, false)
-		sv.add_child(UiKit.label(str(gi[1]) + ("  (owned)" if owned else ""), 20, UiKit.ACCENT))
-		sv.add_child(UiKit.label(gi[2], 15, UiKit.MUTED, true))
-		var sb := UiKit.button("OWNED" if owned else "%d" % int(Progress.GADGET_COST[gkey]), func() -> void:
-			if Game.progress.buy_gadget(gkey):
-				Sfx.play("buy")
-				var done := Game.game_event("upgrade", {"key": gkey})
-				Game.save_game()
-				Game.notify_changed()
-				if not done.is_empty():
-					Game.home_queue.append({"title": "Progress", "lines": done})
-					_close_modal()
-					_play_next_scene()
-				else:
-					_open_workshop(), 52)
-		sb.custom_minimum_size.x = 96
-		sb.disabled = owned or p.shells < int(Progress.GADGET_COST[gkey])
-		srow.add_child(sb)
-	var quips := ["\"Your grandpa's drill was pointy. Pointy is for amateurs.\"", "\"Upgrades or family? Both, kid. One at a time.\"", "\"I'm not saying it's held together by tape. I'm saying the tape is load-bearing.\""]
-	box.add_child(UiKit.label("Old Brine: " + quips[Game.rng.randi_range(0, quips.size() - 1)], 15, UiKit.MUTED, true))
-	_close_row(box)
+func _open_store() -> void:
+	_close_modal()
+	var m := UiKit.modal(self, "Old Brine's Store", 510)
+	_modal = m[0]
+	var panel := preload("res://scripts/home/store_panel.gd").new()
+	(m[1] as VBoxContainer).add_child(panel)
+	panel.closed.connect(_close_modal)
+	panel.notices.connect(func(lines: Array) -> void:
+		Game.home_queue.append({"title": "Progress", "lines": lines})
+		_close_modal()
+		_play_next_scene())
 
 
 func _open_net() -> void:
@@ -686,4 +631,27 @@ func _confirm_reset() -> void:
 		_painter.progress = Game.progress
 		_close_modal()
 		_play_next_scene(), 50))
+	_close_row(box)
+
+
+func _on_dive() -> void:
+	var p := Game.progress
+	if not p.gadgets.get("winch", false) or p.beacons.is_empty():
+		Game.next_dive_beacon = Vector2i(-1, -1)
+		dive_requested.emit()
+		return
+	var box := _open("Where to?")
+	box.add_child(UiKit.label("The Cable Winch can lower the Teakettle straight to one of your beacons.", 15, UiKit.MUTED, true))
+	box.add_child(UiKit.button("From the dock", func() -> void:
+		Game.next_dive_beacon = Vector2i(-1, -1)
+		_close_modal()
+		dive_requested.emit(), 52))
+	for i in range(p.beacons.size() - 1, -1, -1):
+		var b: Array = p.beacons[i]
+		var at := Vector2i(int(b[0]), int(b[1]))
+		var label := "Beacon at %d m  (%s)" % [WorldModel.depth_m(at.y), WorldModel.biome_at(at.y).name]
+		box.add_child(UiKit.secondary(UiKit.button(label, func() -> void:
+			Game.next_dive_beacon = at
+			_close_modal()
+			dive_requested.emit(), 50)))
 	_close_row(box)

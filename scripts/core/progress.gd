@@ -4,8 +4,7 @@ extends RefCounted
 ## scrapbook and stats. Pure data + rules; no rendering, no autoload access.
 
 const SCHEMA_VERSION := 1
-const MAX_LEVEL := 4
-const UPGRADE_BASE := {"drill": 80, "oxygen": 100, "cargo": 65}
+const MAX_LEVEL := 15
 
 ## Fishing net (initial tuning from the design doc).
 const FISH_VALUE := 6
@@ -15,7 +14,6 @@ const NET_MAX_OFFLINE := 4 * 3600
 const NET_UPGRADE_COST := {"capacity": 120, "efficiency": 200}
 ## Dock visits with a goal READY before the cosmetic "delayed" dialogue may play.
 const DELAY_VISITS := 3
-const GADGET_COST := {"sonar": 350, "lift_bag": 500}
 
 var world_seed := 7241
 var shells := 0
@@ -27,8 +25,12 @@ var valves: Array = []
 ## Optional home decorations owned (ids from data/decorations.json).
 var decor: Array = []
 ## One-time gadgets bought at the workshop.
-var gadgets := {"sonar": false, "lift_bag": false}
-var levels := {"drill": 1, "oxygen": 1, "cargo": 1}
+var gadgets := {"sonar": false, "lift_bag": false, "coolant": false, "winch": false}
+## Carried supplies (bought at the store, used during dives).
+var items := {"bomb": 0, "beacon": 0, "air": 0}
+## Placed cable beacons: [[x, y], ...] (deepest last), ride home or start dives there.
+var beacons: Array = []
+var levels := {"drill": 1, "oxygen": 1, "cargo": 1, "hull": 1}
 var stats := {
 	"dives": 0, "safe_returns": 0, "rescues": 0, "deepest_m": 0,
 	"ore_mined": 0, "copper_mined": 0, "gold_mined": 0, "crystal_mined": 0, "tiles_broken": 0, "crab_hits": 0, "upgrades": 0,
@@ -56,8 +58,22 @@ var dive: Variant = null
 
 # --- Equipment --------------------------------------------------------------
 
+static func store() -> Dictionary:
+	var data: Variant = Content.load_json("res://data/store.json")
+	return data if data is Dictionary else {}
+
+
+static func upgrade_def(key: String) -> Dictionary:
+	return store().get("upgrades", {}).get(key, {})
+
+
+func max_level(key: String) -> int:
+	return int(upgrade_def(key).get("max", MAX_LEVEL))
+
+
 func oxygen_max() -> float:
-	return 100.0 + (levels.oxygen - 1) * 65.0
+	var l: int = levels.oxygen
+	return 100.0 + (mini(l, 4) - 1) * 65.0 + maxi(0, l - 4) * 85.0
 
 
 func cargo_max() -> int:
@@ -65,16 +81,29 @@ func cargo_max() -> int:
 
 
 func drill_speed() -> float:
-	return 1.0 + (levels.drill - 1) * 1.6
+	var l: int = levels.drill
+	return 1.0 + (mini(l, 4) - 1) * 1.6 + maxi(0, l - 4) * 1.2
+
+
+## Multiplier for incoming damage (creatures, heat, bombs).
+func damage_factor() -> float:
+	return maxf(0.2, 1.0 - 0.08 * (int(levels.get("hull", 1)) - 1))
 
 
 func upgrade_cost(key: String) -> int:
+	var d := upgrade_def(key)
 	var lvl: int = levels.get(key, 1)
-	return UPGRADE_BASE.get(key, 0) * lvl * lvl
+	return int(round(float(d.get("base", 100)) * pow(lvl, float(d.get("exp", 2.0)))))
+
+
+func upgrade_scrap(key: String) -> int:
+	var d := upgrade_def(key)
+	var lvl: int = levels.get(key, 1)
+	return int(round(float(d.get("scrap", 0)) * pow(lvl - 1, float(d.get("scrap_exp", 1.5)))))
 
 
 func can_buy_upgrade(key: String) -> bool:
-	return levels.has(key) and levels[key] < MAX_LEVEL and shells >= upgrade_cost(key)
+	return levels.has(key) and levels[key] < max_level(key) and shells >= upgrade_cost(key) and scrap >= upgrade_scrap(key)
 
 
 func buy_upgrade(key: String) -> bool:
@@ -82,21 +111,83 @@ func buy_upgrade(key: String) -> bool:
 		return false
 	var cost := upgrade_cost(key)
 	shells -= cost
+	scrap -= upgrade_scrap(key)
 	stats.spent_gear += cost
 	levels[key] += 1
 	stats.upgrades += 1
 	return true
 
 
-func buy_gadget(key: String) -> bool:
-	if not gadgets.has(key) or gadgets[key] or shells < int(GADGET_COST.get(key, 0)):
+static func gadget_def(key: String) -> Dictionary:
+	return store().get("gadgets", {}).get(key, {})
+
+
+static func supply_def(key: String) -> Dictionary:
+	return store().get("supplies", {}).get(key, {})
+
+
+func buy_supply(key: String) -> bool:
+	var d := supply_def(key)
+	if d.is_empty() or int(items.get(key, 0)) >= int(d.get("max", 1)):
 		return false
-	var cost := int(GADGET_COST[key])
-	shells -= cost
-	stats.spent_gear += cost
+	if shells < int(d.cost) or scrap < int(d.get("scrap", 0)):
+		return false
+	shells -= int(d.cost)
+	scrap -= int(d.get("scrap", 0))
+	stats.spent_gear += int(d.cost)
+	items[key] = int(items.get(key, 0)) + 1
+	return true
+
+
+## Spends one carried supply (bomb, beacon, air) during a dive.
+func use_item(key: String) -> bool:
+	if int(items.get(key, 0)) <= 0:
+		return false
+	items[key] = int(items[key]) - 1
+	return true
+
+
+func sell_scrap(amount: int) -> int:
+	var n := mini(amount, scrap)
+	if n <= 0:
+		return 0
+	var value := n * int(store().get("scrap_price", 5))
+	scrap -= n
+	shells += value
+	stats.earned_dive += value
+	return value
+
+
+func buy_gadget(key: String) -> bool:
+	var d := gadget_def(key)
+	if d.is_empty() or not gadgets.has(key) or gadgets[key]:
+		return false
+	if shells < int(d.cost) or scrap < int(d.get("scrap", 0)):
+		return false
+	shells -= int(d.cost)
+	scrap -= int(d.get("scrap", 0))
+	stats.spent_gear += int(d.cost)
 	stats.upgrades += 1
 	gadgets[key] = true
 	return true
+
+
+## Remembers a placed cable beacon (max 6; the oldest is retired).
+func add_beacon(at: Vector2i) -> void:
+	for b: Array in beacons:
+		if int(b[0]) == at.x and int(b[1]) == at.y:
+			return
+	beacons.append([at.x, at.y])
+	beacons.sort_custom(func(a: Array, b: Array) -> bool: return int(a[1]) < int(b[1]))
+	while beacons.size() > 6:
+		beacons.pop_front()
+
+
+func has_beacon(at: Vector2i) -> bool:
+	for b: Array in beacons:
+		if int(b[0]) == at.x and int(b[1]) == at.y:
+			return true
+	return false
 
 
 ## Optional home decoration: independent of the story goals, bought once.
@@ -304,6 +395,8 @@ func to_dict() -> Dictionary:
 		"valves": valves.duplicate(),
 		"decor": decor.duplicate(),
 		"gadgets": gadgets.duplicate(),
+		"items": items.duplicate(),
+		"beacons": beacons.duplicate(true),
 		"levels": levels.duplicate(),
 		"stats": stats.duplicate(),
 		"treasures": treasures.duplicate(),
@@ -339,6 +432,10 @@ static func from_dict(d: Dictionary) -> Progress:
 	if gadgets_d is Dictionary:
 		for k: String in p.gadgets:
 			p.gadgets[k] = bool(gadgets_d.get(k, false))
+	_merge_ints(p.items, d.get("items", {}))
+	for b: Variant in _arr(d, "beacons"):
+		if b is Array and b.size() == 2:
+			p.beacons.append([int(b[0]), int(b[1])])
 	_merge_ints(p.levels, d.get("levels", {}))
 	for k: String in p.levels:
 		p.levels[k] = clampi(p.levels[k], 1, MAX_LEVEL)

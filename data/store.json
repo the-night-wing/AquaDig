@@ -1,0 +1,25 @@
+{
+	"_comment": "Old Brine's store. Upgrade cost at current level L: shells = base * L^exp, scrap = scrap * (L-1)^scrap_exp (the first upgrade needs no scrap).",
+	"upgrades": {
+		"drill": {"name": "Round Drill", "max": 15, "base": 80, "exp": 2.0, "scrap": 2, "scrap_exp": 1.5,
+			"desc": "Faster drilling, and harder rock: basalt needs Lv 3, sunken brick Lv 4, obsidian Lv 6, hadal rock Lv 9, abyssite Lv 12."},
+		"oxygen": {"name": "Oxygen Tank", "max": 15, "base": 100, "exp": 2.0, "scrap": 2, "scrap_exp": 1.5,
+			"desc": "More air per dive. The deep is long."},
+		"cargo": {"name": "Cargo Hold", "max": 15, "base": 65, "exp": 2.0, "scrap": 2, "scrap_exp": 1.4,
+			"desc": "+8 slots for ore, scrap and odd things."},
+		"hull": {"name": "Hull Plating", "max": 10, "base": 150, "exp": 2.0, "scrap": 3, "scrap_exp": 1.5,
+			"desc": "-8% damage per level from creatures, heat and your own bombs."}
+	},
+	"gadgets": {
+		"sonar": {"name": "Sonar Ping", "cost": 350, "scrap": 0, "desc": "Q / PING: reveal ore and creatures nearby. Lights up the dark."},
+		"lift_bag": {"name": "Lift Bag", "cost": 500, "scrap": 0, "desc": "L / LIFT: once per dive below 20 m, float home and KEEP your cargo."},
+		"coolant": {"name": "Coolant Loop", "cost": 2500, "scrap": 25, "desc": "Stops the Magma Vents' heat from boiling away your air."},
+		"winch": {"name": "Cable Winch", "cost": 1200, "scrap": 15, "desc": "Lets you start a dive at any cable beacon you've placed."}
+	},
+	"supplies": {
+		"bomb": {"name": "Bomb", "cost": 40, "scrap": 1, "max": 12, "desc": "B: 2 s fuse, 3x3 blast. Cracks bedrock floors (never the side walls). Swim away!"},
+		"beacon": {"name": "Cable Beacon", "cost": 60, "scrap": 2, "max": 6, "desc": "V: anchor a cable where you are. Ride it home with cargo; with the Winch, start dives there."},
+		"air": {"name": "Air Canister", "cost": 30, "scrap": 0, "max": 6, "desc": "C: instantly refill 40% of your oxygen."}
+	},
+	"scrap_price": 5
+}
