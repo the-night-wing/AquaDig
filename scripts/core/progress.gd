@@ -24,7 +24,7 @@ var objectives_done: Array = []
 var levels := {"drill": 1, "oxygen": 1, "cargo": 1}
 var stats := {
 	"dives": 0, "safe_returns": 0, "rescues": 0, "deepest_m": 0,
-	"ore_mined": 0, "tiles_broken": 0, "crab_hits": 0,
+	"ore_mined": 0, "copper_mined": 0, "gold_mined": 0, "tiles_broken": 0, "crab_hits": 0, "upgrades": 0,
 	"earned_dive": 0, "earned_net": 0, "earned_events": 0, "earned_objectives": 0, "scrap_total": 0, "spent_family": 0, "spent_gear": 0,
 }
 var treasures: Array = []
@@ -39,7 +39,10 @@ var seen_story: Array = []
 var humor_seen: Array = []
 var humor_pending: Array = []
 var net := {"unlocked": false, "capacity_level": 0, "efficiency_level": 0, "stored": 0, "remainder": 0, "last_utc": 0, "lifetime": 0}
-var prefs := {"sfx": true, "reduced_shake": false, "story": true}
+var prefs := {"sfx": true, "music": true, "reduced_shake": false, "story": true}
+## Optional daily Harbor Board: {date, max_date, tasks: [{id, progress, claimed}]}.
+var dailies: Dictionary = {}
+var achievements := {"unlocked": [], "pending_sync": []}
 ## Snapshot of an unfinished dive (resumed paused on relaunch), or null.
 var dive: Variant = null
 
@@ -74,6 +77,7 @@ func buy_upgrade(key: String) -> bool:
 	shells -= cost
 	stats.spent_gear += cost
 	levels[key] += 1
+	stats.upgrades += 1
 	return true
 
 
@@ -282,6 +286,8 @@ func to_dict() -> Dictionary:
 		"humor_pending": humor_pending.duplicate(),
 		"net": net.duplicate(),
 		"prefs": prefs.duplicate(),
+		"dailies": dailies.duplicate(true),
+		"achievements": achievements.duplicate(true),
 		"dive": dive,
 	}
 
@@ -319,6 +325,17 @@ static func from_dict(d: Dictionary) -> Progress:
 		for k: String in p.prefs:
 			if prefs_d.has(k):
 				p.prefs[k] = bool(prefs_d[k])
+	var dailies_d: Variant = d.get("dailies", {})
+	if dailies_d is Dictionary and dailies_d.get("tasks", null) is Array:
+		p.dailies = dailies_d.duplicate(true)
+		for t: Dictionary in p.dailies.tasks:
+			t.progress = int(t.get("progress", 0))
+			t.claimed = bool(t.get("claimed", false))
+	var ach_d: Variant = d.get("achievements", {})
+	if ach_d is Dictionary:
+		for k: String in ["unlocked", "pending_sync"]:
+			if ach_d.get(k, null) is Array:
+				p.achievements[k] = ach_d[k].duplicate()
 	var dive_d: Variant = d.get("dive", null)
 	p.dive = dive_d if dive_d is Dictionary else null
 	return p

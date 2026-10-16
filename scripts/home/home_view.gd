@@ -18,6 +18,7 @@ var _dlg_text: Label
 var _scene_lines: Array = []
 var _line_index := 0
 var _net_button: Button
+var _board_button: Button
 var _talk_index := -1
 
 
@@ -76,22 +77,28 @@ func _ready() -> void:
 	col.add_child(dive)
 
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	col.add_child(grid)
 	var buttons := [
-		["Family", _open_goals], ["Workshop", _open_workshop], ["Net", _open_net],
-		["Scrapbook", _open_scrapbook], ["Talk", func() -> void: _talk_to("")], ["Settings", _open_settings],
+		["Family", _open_goals], ["Workshop", _open_workshop], ["Net", _open_net], ["Board", _open_board],
+		["Scrapbook", _open_scrapbook], ["Trophies", _open_trophies], ["Talk", func() -> void: _talk_to("")], ["Settings", _open_settings],
 	]
 	for b: Array in buttons:
 		var btn := UiKit.secondary(UiKit.button(b[0], b[1], 52))
+		btn.add_theme_font_size_override("font_size", 17)
+		btn.clip_text = true
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(btn)
+		if b[0] == "Board":
+			_board_button = btn
 		if b[0] == "Net":
 			_net_button = btn
 
 	_build_dialogue()
+	Game.refresh_dailies()
+	Sfx.music("harbor")
 	Game.changed.connect(_refresh)
 	_refresh()
 	_play_next_scene()
@@ -124,12 +131,14 @@ func _refresh() -> void:
 
 func _refresh_net_button() -> void:
 	var p := Game.progress
-	if not p.net.unlocked:
-		_net_button.text = "Net (locked)"
-	elif int(p.net.stored) > 0:
-		_net_button.text = "Net (%d fish)" % int(p.net.stored)
-	else:
-		_net_button.text = "Net"
+	_net_button.text = "Net (%d)" % int(p.net.stored) if p.net.unlocked and int(p.net.stored) > 0 else "Net"
+	_net_button.modulate.a = 1.0 if p.net.unlocked else 0.6
+	var claimable := 0
+	for t: Dictionary in p.dailies.get("tasks", []):
+		var d := Dailies.def(t.id)
+		if not t.claimed and int(t.progress) >= int(d.get("target", 1)):
+			claimable += 1
+	_board_button.text = "Board (%d)" % claimable if claimable > 0 else "Board"
 
 
 func _what_next() -> String:
@@ -342,11 +351,11 @@ func _open_workshop() -> void:
 		var b := UiKit.button("MAX" if maxed else "%d" % p.upgrade_cost(key), func() -> void:
 			if Game.progress.buy_upgrade(key):
 				Sfx.play("buy")
-				var done := Game.objective_event("upgrade", {"key": key})
+				var done := Game.game_event("upgrade", {"key": key})
 				Game.save_game()
 				Game.notify_changed()
 				if not done.is_empty():
-					Game.home_queue.append({"title": "Objectives", "lines": Game.objective_lines(done)})
+					Game.home_queue.append({"title": "Objectives", "lines": done})
 					_close_modal()
 					_play_next_scene()
 				else:
@@ -377,7 +386,7 @@ func _open_net() -> void:
 		if fish > 0:
 			Sfx.play("pickup")
 			var lines := [{"speaker": "Nori", "text": "%d fish! That's %d shells. One of them winked at me." % [fish, fish * Progress.FISH_VALUE]}]
-			lines.append_array(Game.objective_lines(Game.objective_event("fish")))
+			lines.append_array(Game.game_event("fish"))
 			Game.save_game()
 			Game.notify_changed()
 			Game.home_queue.append({"title": "Catch of the Day", "lines": lines})
@@ -426,15 +435,75 @@ func _open_scrapbook() -> void:
 	_close_row(box)
 
 
+func _open_board() -> void:
+	Game.refresh_dailies()
+	var box := _open("Harbor Board")
+	var p := Game.progress
+	box.add_child(UiKit.label("Small optional jobs pinned up by the neighbors. New ones every day. Skip them, and nothing happens. Nobody keeps a streak.", 15, UiKit.MUTED, true))
+	for t: Dictionary in p.dailies.get("tasks", []):
+		var d := Dailies.def(t.id)
+		if d.is_empty():
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		box.add_child(row)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(v)
+		v.add_child(UiKit.label(d.title, 19, UiKit.GOOD if t.claimed else UiKit.ACCENT))
+		v.add_child(UiKit.label("%s  (%d/%d)" % [d.desc, int(t.progress), int(d.target)], 15, UiKit.TEXT, true))
+		var done: bool = int(t.progress) >= int(d.target)
+		var id: String = t.id
+		var b := UiKit.button("Done" if t.claimed else "+%d" % int(d.reward), func() -> void:
+			if Dailies.claim(Game.progress, id) > 0:
+				Sfx.play("buy")
+				Game.save_game()
+				Game.notify_changed()
+				_open_board(), 48)
+		b.custom_minimum_size.x = 84
+		b.disabled = t.claimed or not done
+		row.add_child(b)
+	if p.dailies.get("tasks", []).is_empty():
+		box.add_child(UiKit.label("The board is empty today. Nori is 'between ideas'.", 17, UiKit.TEXT, true))
+	_close_row(box)
+
+
+func _open_trophies() -> void:
+	var box := _open("Trophies")
+	var p := Game.progress
+	var cat := Achievements.catalog()
+	box.add_child(UiKit.label("%d / %d unlocked" % [p.achievements.unlocked.size(), cat.size()], 17, UiKit.MUTED))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 460)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	for a: Dictionary in cat:
+		var got: bool = p.achievements.unlocked.has(a.key)
+		var secret: bool = a.get("hidden", false) and not got
+		var title := ("???" if secret else str(a.name)) + ("" if got else "  (locked)")
+		list.add_child(UiKit.label(title, 18, UiKit.ACCENT if got else UiKit.MUTED))
+		var desc := "A secret. Keep exploring." if secret else str(a.desc)
+		var pr := Achievements.progress_of(p, a)
+		if not got and pr.y > 1:
+			desc += "  (%d/%d)" % [mini(pr.x, pr.y), pr.y]
+		list.add_child(UiKit.label(desc, 15, UiKit.TEXT if got else UiKit.MUTED, true))
+	_close_row(box)
+
+
 func _open_settings() -> void:
 	var box := _open("Settings")
 	var p := Game.progress
-	for pref: Array in [["sfx", "Sound effects"], ["reduced_shake", "Reduce screen shake"], ["story", "Story conversations"]]:
+	for pref: Array in [["music", "Music"], ["sfx", "Sound effects"], ["reduced_shake", "Reduce screen shake"], ["story", "Story conversations"]]:
 		var c := CheckButton.new()
 		c.text = pref[1]
 		c.button_pressed = p.prefs[pref[0]]
 		c.toggled.connect(func(v: bool) -> void:
 			Game.progress.prefs[pref[0]] = v
+			Sfx.refresh_music()
 			Game.save_game())
 		box.add_child(c)
 	box.add_child(UiKit.label("Desktop: WASD / arrows to move & drill, E to dock, Esc to pause.", 14, UiKit.MUTED, true))

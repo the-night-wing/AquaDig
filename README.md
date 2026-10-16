@@ -19,11 +19,11 @@ Open the folder in Godot 4.7.2 and press Play (main scene `res://scenes/main.tsc
 godot --headless --path . -s res://tests/run_tests.gd
 ```
 
-166 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
+190 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
 frame-rate independence, crab cooldown, upgrades, family goals, offline fishing-net math (caps and
-clock rollback), save/backup recovery, the humor event chains, pufferfish and eel behavior, the wreck and scrap, and the objectives.
+clock rollback), save/backup recovery, the humor event chains, pufferfish and eel behavior, the wreck and scrap, the objectives, the daily board (date refresh, clock rollback, single claim), and achievements (unlock once, sync queue).
 
-## What's implemented (phases P0–P5 of the spec)
+## What's implemented (phases P0–P6 of the spec)
 
 | Area | Notes |
 |---|---|
@@ -35,9 +35,12 @@ clock rollback), save/backup recovery, the humor event chains, pufferfish and ee
 | Creatures (P5) | Pufferfish drift in pockets; get close and they puff up, block the way and hurt on contact, then calm down once you back off. Electric eels guard tunnels: they spark as a warning, then zap anything within about 3 tiles that has a clear line of sight, so hiding behind rock is safe. |
 | Wreck & scrap (P5) | The sunken ferry sits around 74 m: wreck planks, scrap metal and a brass bell worth 80 shells, found once. The roof goal now costs 8 scrap. |
 | Objectives | 13 one-time objectives in `data/objectives.json`, triggered by game events, with idempotent rewards. They appear in the HUD and the Scrapbook. |
+| Harbor Board (P6) | Three optional tasks per local calendar date with small rewards. No streaks; an earlier date (clock set back) never re-rolls the board; each task pays once. |
+| Trophies (P6) | 22 local achievements derived from game state, unlocking once and queued in `pending_sync` for a future Play Games adapter (`scripts/platform/platform_achievements.gd`, IDs in `data/play_achievement_ids.json`). |
+| Polish (P6) | Procedural music loops for the harbor and the depths (toggle in Settings), floating "+18" pickup text, queued HUD notices, and a heartbeat below 15% oxygen. |
 | Save | `user://save.json`, written to a temp file first and backed up. Mined tunnels persist, and a dive in progress resumes paused. |
 
-Not yet: Android export/device testing, the daily board and achievements (P6), and platform services (P7).
+Not yet: Android export/device testing and native platform services (P7).
 
 ## Layout
 

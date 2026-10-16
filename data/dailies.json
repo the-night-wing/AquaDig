@@ -1,0 +1,12 @@
+[
+	{"id": "rock_20", "title": "Rock Collector", "desc": "Break 20 rock tiles.", "event": "tile_broken", "mat": "rock", "target": 20, "reward": 15},
+	{"id": "sand_30", "title": "Beach Day", "desc": "Dig through 30 sand tiles.", "event": "tile_broken", "mat": "sand", "target": 30, "reward": 10},
+	{"id": "ore_10", "title": "Shiny Day", "desc": "Mine 10 ore.", "event": "ore", "target": 10, "reward": 20},
+	{"id": "fish_2", "title": "Fresh Catch", "desc": "Collect 2 fish from the net.", "event": "fish", "target": 2, "reward": 10, "requires_net": true},
+	{"id": "air_20", "title": "Breathing Room", "desc": "Finish a dive (20 m+) with at least 20% oxygen.", "event": "docked", "min_oxygen": 0.2, "min_depth": 20, "target": 1, "reward": 15},
+	{"id": "curio_1", "title": "Odd Job", "desc": "Bring home a curious object.", "event": "curio_banked", "target": 1, "reward": 15},
+	{"id": "depth_30", "title": "Deep Breath", "desc": "Reach 30 m.", "event": "depth", "min_depth": 30, "target": 1, "reward": 15},
+	{"id": "dives_3", "title": "Frequent Diver", "desc": "Dock safely 3 times.", "event": "docked", "target": 3, "reward": 15},
+	{"id": "puffer_1", "title": "Puff Patrol", "desc": "Startle a pufferfish (then apologize).", "event": "puffer_inflate", "target": 1, "reward": 10},
+	{"id": "scrap_2", "title": "Tidy Seabed", "desc": "Bring home 2 scrap metal.", "event": "scrap_banked", "target": 2, "reward": 15, "min_deepest": 60}
+]

@@ -211,6 +211,10 @@ func _break_tile(target: Vector2i, m: int) -> void:
 	progress.stats.tiles_broken += 1
 	if m == WorldModel.Mat.COPPER or m == WorldModel.Mat.GOLD:
 		progress.stats.ore_mined += 1
+		if m == WorldModel.Mat.COPPER:
+			progress.stats.copper_mined += 1
+		else:
+			progress.stats.gold_mined += 1
 	dig_target = Vector2i(-1, -1)
 	dig_progress = 0.0
 	cooldown = BREAK_COOLDOWN

@@ -14,6 +14,8 @@ var rng := RandomNumberGenerator.new()
 var active_sim: DiveSim = null
 ## Scenes queued for the home screen: {"title": String, "lines": Array}.
 var home_queue: Array = []
+## Store achievements adapter; the base class is a harmless offline no-op.
+var platform := PlatformAchievements.new()
 
 var _autosave := 0.0
 
@@ -37,6 +39,10 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			save_game()
 			get_tree().quit()
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			if progress != null:
+				progress.net_advance(time.now_utc())
+				refresh_dailies()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			save_game()
 
@@ -49,6 +55,8 @@ func load_game() -> void:
 	if mods is Array:
 		world.apply_modified(mods)
 	progress.net_advance(time.now_utc())
+	Dailies.refresh(progress, time.local_date_key())
+	check_achievements()
 	if data.is_empty():
 		queue_story("intro", "Shellhaven")
 
@@ -97,9 +105,11 @@ func start_dive() -> DiveSim:
 	return sim
 
 
-func on_dive_started() -> void:
+func on_dive_started() -> Array:
 	progress.stats.dives += 1
+	var notices := game_event("dive_started")
 	save_game()
+	return notices
 
 
 ## Ends the active dive: sells (or loses) cargo and queues the homecoming scenes.
@@ -134,21 +144,20 @@ func finish_dive(sim: DiveSim) -> void:
 			progress.scrap += scrap_n
 			progress.stats.scrap_total += scrap_n
 			lines.append({"speaker": "Old Brine", "text": "%d scrap metal! Roof-grade. Probably. You've got %d in the shed now." % [scrap_n, progress.scrap]})
-			objective_done.append_array(objective_event("scrap_total", {"total": int(progress.stats.scrap_total)}))
-		objective_done.append_array(objective_event("docked", {"ore": ore_n, "oxygen": sim.surface_oxygen_ratio, "depth": sim.max_depth}))
+			objective_done.append_array(game_event("scrap_total", {"total": int(progress.stats.scrap_total)}))
+			objective_done.append_array(game_event("scrap_banked", {"amount": scrap_n}))
+		objective_done.append_array(game_event("docked", {"ore": ore_n, "oxygen": sim.surface_oxygen_ratio, "depth": sim.max_depth}))
 		for item: Dictionary in sim.cargo:
 			if item.get("kind", "") == "curio" and not progress.discoveries.has(item.id):
 				progress.discoveries.append(item.id)
 				progress.add_journal("curio_" + str(item.id), str(item.get("name", "")), str(item.get("text", "")))
 				lines.append({"speaker": "Pip", "text": "Ooh, %s! That goes in the Museum of Odd Things." % str(item.get("name", "")).to_lower()})
-				objective_done.append_array(objective_event("curio_banked"))
+				objective_done.append_array(game_event("curio_banked"))
 		if value > 0 and not progress.net.unlocked:
 			progress.unlock_net(time.now_utc())
 			progress.add_journal("first_haul", "The First Haul", "Miso sold his first copper. Nori lent us a fishing net with a bad back.")
 	if not lines.is_empty():
 		home_queue.append({"title": "Rescued!" if rescued else "Back at the dock", "lines": lines})
-	if not objective_done.is_empty():
-		home_queue.append({"title": "Objectives", "lines": objective_lines(objective_done)})
 	if rescued:
 		queue_story("first_rescue", "Nine Lives, One Buoy")
 	elif progress.net.unlocked:
@@ -166,6 +175,12 @@ func finish_dive(sim: DiveSim) -> void:
 		var dl := Content.lines("goal_delayed/" + delayed)
 		if not dl.is_empty():
 			home_queue.append({"title": "Meanwhile at home", "lines": dl})
+
+	if rescued:
+		objective_done.append_array(game_event("rescued"))
+	objective_done.append_array(check_achievements())
+	if not objective_done.is_empty():
+		home_queue.append({"title": "Progress", "lines": objective_done})
 
 	progress.dive = null
 	active_sim = null
@@ -191,25 +206,42 @@ func on_bell_found() -> void:
 	save_game()
 
 
-## Routes a domain event to the objectives; returns those completed (rewards paid once).
-func objective_event(event: String, data: Dictionary = {}) -> Array:
-	var done := Objectives.handle(progress, event, data)
-	if not done.is_empty():
+## Routes a domain event to objectives, the daily board and achievements.
+## Returns notices as dialogue-style lines {speaker, text}; rewards are paid once.
+func game_event(event: String, data: Dictionary = {}) -> Array:
+	if event == "treasure" and data.get("no_damage", false):
+		progress.set_flag("crab_no_damage")
+	elif event == "eel_passed":
+		progress.set_flag("eel_dodged")
+	var notices: Array = []
+	for o: Dictionary in Objectives.handle(progress, event, data):
+		notices.append({"speaker": "Objective complete", "text": "%s  (+%d shells)" % [o.title, int(o.reward)]})
+	for d: Dictionary in Dailies.handle(progress, event, data):
+		notices.append({"speaker": "Harbor Board", "text": "\"%s\" done! Claim +%d shells on the board at home." % [d.title, int(d.reward)]})
+	notices.append_array(check_achievements())
+	if not notices.is_empty():
 		changed.emit()
-	return done
+	return notices
 
 
-func objective_lines(done: Array) -> Array:
-	var out: Array = []
-	for o: Dictionary in done:
-		out.append({"speaker": "", "text": "Objective complete: %s (+%d shells)" % [o.title, int(o.reward)]})
-	return out
+func check_achievements() -> Array:
+	var notices: Array = []
+	for a: Dictionary in Achievements.check(progress):
+		notices.append({"speaker": "Achievement unlocked", "text": "%s — %s" % [a.name, a.desc]})
+	Achievements.sync(progress, platform)
+	return notices
+
+
+func refresh_dailies() -> void:
+	if Dailies.refresh(progress, time.local_date_key()):
+		changed.emit()
 
 
 func give_to_family(goal_id: String) -> bool:
 	if not progress.complete_goal(goal_id):
 		return false
-	var lines := Content.lines("goal_complete/" + goal_id)
+	var lines := Content.lines("goal_complete/" + goal_id).duplicate()
+	lines.append_array(check_achievements())
 	if not lines.is_empty():
 		home_queue.append({"title": Content.goal(goal_id).get("title", ""), "lines": lines})
 	save_game()

@@ -94,9 +94,9 @@ static func button(text: String, callback: Callable, min_height: int = 52) -> Bu
 
 
 static func secondary(b: Button) -> Button:
-	b.add_theme_stylebox_override("normal", _box(PANEL_LIGHT, 14, Color("2d6b7f")))
-	b.add_theme_stylebox_override("hover", _box(PANEL_LIGHT.lightened(0.1), 14, Color("2d6b7f")))
-	b.add_theme_stylebox_override("pressed", _box(PANEL_LIGHT.darkened(0.1), 14, Color("2d6b7f")))
+	b.add_theme_stylebox_override("normal", _box(PANEL_LIGHT, 14, Color("2d6b7f"), 2, 6))
+	b.add_theme_stylebox_override("hover", _box(PANEL_LIGHT.lightened(0.1), 14, Color("2d6b7f"), 2, 6))
+	b.add_theme_stylebox_override("pressed", _box(PANEL_LIGHT.darkened(0.1), 14, Color("2d6b7f"), 2, 6))
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, TEXT)
 	return b

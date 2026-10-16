@@ -22,6 +22,9 @@ var _radio_time := 0.0
 var _fill_style: StyleBoxFlat
 var _t := 0.0
 var _underwater := false
+var _notices: Array = []
+var _notice_showing := false
+const NOTICE_SPEAKERS := ["Objective complete", "Objective", "Achievement unlocked", "Harbor Board"]
 
 
 func _ready() -> void:
@@ -141,16 +144,32 @@ func refresh(sim: DiveSim, delta: float) -> void:
 		_radio_panel.modulate.a = clampf(_radio_time, 0.0, 1.0)
 		if _radio_time <= 0.0:
 			_radio_panel.visible = false
+	if not _notices.is_empty() and _radio_time < 0.6:
+		_display(_notices.pop_front(), 3.8)
 
 
-func show_radio(line: Dictionary) -> void:
+## Radio chatter replaces whatever is showing; progress notices queue up
+## (objectives, achievements, board tasks) so none are missed.
+func show_radio(line: Dictionary, queue: bool = false) -> void:
+	if queue and _radio_time > 0.6 and _notice_showing:
+		_notices.append(line)
+		return
+	_display(line, 3.8 if queue else 6.5)
+
+
+func _display(line: Dictionary, seconds: float) -> void:
 	var speaker: String = line.get("speaker", "Radio")
-	var is_objective := speaker.begins_with("Objective")
-	_radio_speaker.text = speaker.to_upper() if is_objective else "RADIO  ·  " + speaker
-	_radio_speaker.add_theme_color_override("font_color", UiKit.GOOD if is_objective else UiKit.speaker_color(speaker))
+	_notice_showing = speaker in NOTICE_SPEAKERS or speaker.begins_with("Objective")
+	_radio_speaker.text = speaker.to_upper() if _notice_showing else "RADIO  ·  " + speaker
+	var col := UiKit.speaker_color(speaker)
+	if _notice_showing:
+		col = UiKit.ACCENT if speaker == "Achievement unlocked" else UiKit.GOOD
+	_radio_speaker.add_theme_color_override("font_color", col)
 	_radio_text.text = line.get("text", "")
 	_radio_panel.visible = true
-	_radio_time = 6.5
+	_radio_time = seconds
+	if speaker == "Achievement unlocked":
+		Sfx.play("treasure", 1.3)
 
 
 func set_paused(on: bool) -> void:

@@ -25,6 +25,7 @@ var _last_radio := ""
 var _drill_tick := 0.0
 var _ending := false
 var _depth_reported := 0
+var _heart := 0.0
 
 
 func _ready() -> void:
@@ -78,6 +79,7 @@ func _ready() -> void:
 	else:
 		sim.say("A little courage. A lot of ocean.", 3.0)
 	_radio_timer = Game.rng.randf_range(18.0, 30.0)
+	Sfx.music("deep")
 	var next_obj := Objectives.active(Game.progress, 1)
 	if not resumed and not next_obj.is_empty() and Game.progress.stats.dives > 0:
 		hud.show_radio({"speaker": "Objective", "text": "%s — %s" % [next_obj[0].title, next_obj[0].desc]})
@@ -133,6 +135,10 @@ func _process(delta: float) -> void:
 	_sub.drilling = sim.drilling and not _paused
 	_sub.at_surface = sim.at_surface()
 	_drill_tick -= delta
+	_heart -= delta
+	if not _paused and not _ending and not sim.at_surface() and sim.oxygen_ratio() < 0.15 and _heart <= 0.0:
+		_heart = 0.85
+		Sfx.play("heart")
 	if sim.drilling and not _paused and _drill_tick <= 0.0:
 		_drill_tick = 0.11
 		Sfx.play("drill", randf_range(0.9, 1.1))
@@ -168,8 +174,15 @@ func _handle_events() -> void:
 	for e: Dictionary in events:
 		match e.type:
 			"break":
-				_burst(Vector2(e.x, e.y) * TS + Vector2(TS, TS) * 0.5, int(e.mat))
+				var at := Vector2(e.x, e.y) * TS + Vector2(TS, TS) * 0.5
+				_burst(at, int(e.mat))
+				done.append_array(Game.game_event("tile_broken", {"mat": int(e.mat)}))
 				var item: Dictionary = e.item
+				if not item.is_empty():
+					var label := "+%d" % int(item.value) if int(item.get("value", 0)) > 0 else "+1 scrap"
+					if item.kind == "curio":
+						label = str(item.get("name", "?"))
+					_float_text(at, label, Color("ffd34d") if item.kind == "gold" else Color("fff3d6"))
 				if item.is_empty():
 					Sfx.play("break_soft" if e.mat in [WorldModel.Mat.SAND, WorldModel.Mat.WRECK] else "break_hard", randf_range(0.9, 1.1))
 				elif item.kind == "curio":
@@ -178,7 +191,7 @@ func _handle_events() -> void:
 					Sfx.play("break_hard", 1.4)
 				else:
 					Sfx.play("pickup", 1.0 if item.kind == "copper" else 1.25)
-					done.append_array(Game.objective_event("ore"))
+					done.append_array(Game.game_event("ore"))
 			"blocked":
 				Sfx.play("bump")
 			"crab_hit", "creature_hit":
@@ -189,13 +202,13 @@ func _handle_events() -> void:
 				_shake = 1.2
 			"puffer_inflate":
 				Sfx.play("warn", 1.6)
-				done.append_array(Game.objective_event("puffer_inflate"))
+				done.append_array(Game.game_event("puffer_inflate"))
 			"eel_passed":
-				done.append_array(Game.objective_event("eel_passed"))
+				done.append_array(Game.game_event("eel_passed"))
 			"wreck_found":
 				Sfx.play("curio", 0.8)
 				Game.on_wreck_found()
-				done.append_array(Game.objective_event("wreck_found"))
+				done.append_array(Game.game_event("wreck_found"))
 			"bell":
 				Sfx.play("treasure", 0.9)
 				_shake = 0.3
@@ -204,10 +217,10 @@ func _handle_events() -> void:
 				Sfx.play("treasure")
 				_shake = 0.4
 				Game.on_treasure_found()
-				done.append_array(Game.objective_event("treasure", {"no_damage": e.no_damage}))
+				done.append_array(Game.game_event("treasure", {"no_damage": e.no_damage}))
 			"dive_started":
 				Sfx.play("splash")
-				Game.on_dive_started()
+				done.append_array(Game.on_dive_started())
 			"surfaced":
 				Sfx.play("splash", 1.2)
 			"low_oxygen":
@@ -218,14 +231,10 @@ func _handle_events() -> void:
 				_start_rescue()
 	if sim.max_depth > _depth_reported:
 		_depth_reported = sim.max_depth
-		done.append_array(Game.objective_event("depth", {"depth": sim.max_depth}))
+		done.append_array(Game.game_event("depth", {"depth": sim.max_depth}))
+	for n: Dictionary in done:
+		hud.show_radio(n, true)
 	if not done.is_empty():
-		var names: PackedStringArray = []
-		var total := 0
-		for o: Dictionary in done:
-			names.append(o.title)
-			total += int(o.reward)
-		hud.show_radio({"speaker": "Objective complete", "text": "%s  (+%d shells)" % [", ".join(names), total]})
 		Sfx.play("buy", 1.2)
 
 
@@ -267,6 +276,23 @@ func _burst(at: Vector2, mat: int) -> void:
 	add_child(p)
 	p.emitting = true
 	p.finished.connect(p.queue_free)
+
+
+## Rising, fading label for pickups ("+18", "Rubber duck").
+func _float_text(at: Vector2, text: String, color: Color) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 5)
+	l.position = at + Vector2(-20, -30)
+	l.z_index = 40
+	add_child(l)
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "position:y", l.position.y - 46.0, 1.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(l, "modulate:a", 0.0, 1.0).set_delay(0.35)
+	tw.chain().tween_callback(l.queue_free)
 
 
 func _dock() -> void:

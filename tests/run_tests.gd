@@ -17,6 +17,7 @@ func _init() -> void:
 		"test_humor_chain_and_gentle_effects", "test_curio_goes_to_cargo",
 		"test_wreck_and_scrap", "test_roof_needs_scrap", "test_puffer_blocks_then_calms",
 		"test_eel_zap_needs_line_of_sight", "test_eel_cooldown_and_pass", "test_objectives_once",
+		"test_dailies_date_and_claims", "test_dailies_clock_rollback", "test_achievements_state_and_sync",
 	]:
 		_current = t
 		call(t)
@@ -421,3 +422,84 @@ func test_objectives_once() -> void:
 	check(Objectives.handle(p, "upgrade", {"key": "cargo"}).is_empty(), "drill objective ignores other upgrades")
 	var restored := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
 	check(Objectives.handle(restored, "ore").is_empty(), "no duplicate after reload")
+
+
+func test_dailies_date_and_claims() -> void:
+	var p := Progress.new()
+	check(Dailies.refresh(p, "2026-10-16"), "first refresh builds board")
+	var ids: Array = []
+	for t: Dictionary in p.dailies.tasks:
+		ids.append(t.id)
+	check(ids.size() == Dailies.COUNT, "three tasks")
+	check(not ids.has("fish_2"), "net task hidden until net unlocked")
+	check(not Dailies.refresh(p, "2026-10-16"), "same date doesn't reroll")
+	var q := Progress.new()
+	Dailies.refresh(q, "2026-10-16")
+	var qids: Array = []
+	for t: Dictionary in q.dailies.tasks:
+		qids.append(t.id)
+	check(ids == qids, "same date gives same tasks")
+	# Force a known task to test progress + claim.
+	p.dailies.tasks = [{"id": "rock_20", "progress": 0, "claimed": false}]
+	check(Dailies.claim(p, "rock_20") == 0, "can't claim unfinished task")
+	for i in 25:
+		Dailies.handle(p, "tile_broken", {"mat": WorldModel.Mat.ROCK})
+	Dailies.handle(p, "tile_broken", {"mat": WorldModel.Mat.SAND})
+	check(int(p.dailies.tasks[0].progress) == 20, "progress capped at target, sand ignored")
+	var before := p.shells
+	check(Dailies.claim(p, "rock_20") == 15 and p.shells == before + 15, "claim pays")
+	check(Dailies.claim(p, "rock_20") == 0 and p.shells == before + 15, "claim only once")
+	var restored := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(Dailies.claim(restored, "rock_20") == 0, "claim flag survives reload")
+	check(Dailies.refresh(restored, "2026-10-17"), "next date refreshes")
+	check(not restored.dailies.tasks.any(func(t: Dictionary) -> bool: return t.claimed), "new day starts unclaimed")
+
+
+func test_dailies_clock_rollback() -> void:
+	var p := Progress.new()
+	Dailies.refresh(p, "2026-10-20")
+	p.dailies.tasks = [{"id": "ore_10", "progress": 10, "claimed": false}]
+	Dailies.claim(p, "ore_10")
+	check(not Dailies.refresh(p, "2026-10-19"), "earlier date keeps the board")
+	check(p.dailies.date == "2026-10-20" and p.dailies.tasks[0].claimed, "claimed task not re-offered")
+	var ten_dives := Progress.new()
+	Dailies.refresh(ten_dives, "2026-10-16")
+	check(ten_dives.dailies.date == "2026-10-16", "dives don't change the date key")
+
+
+func test_achievements_state_and_sync() -> void:
+	var p := Progress.new()
+	check(Achievements.check(p).is_empty(), "nothing unlocked at start")
+	p.stats.dives = 1
+	p.stats.copper_mined = 1
+	var fresh := Achievements.check(p)
+	var keys: Array = []
+	for a: Dictionary in fresh:
+		keys.append(a.key)
+	check(keys.has("first_dive") and keys.has("first_copper"), "state-derived unlocks")
+	check(Achievements.check(p).is_empty(), "unlock only once")
+	check(p.achievements.pending_sync.size() == 2, "queued for platform sync")
+	var local := PlatformAchievements.new()
+	check(Achievements.sync(p, local) == 0 and p.achievements.pending_sync.size() == 2, "offline adapter keeps queue")
+	var fake := FakePlatform.new()
+	check(Achievements.sync(p, fake) == 2 and p.achievements.pending_sync.is_empty(), "sync drains queue")
+	check(Achievements.sync(p, fake) == 0 and fake.calls == 2, "no duplicate platform unlocks")
+	p.goals_done.append("lamp")
+	p.set_flag("hamsters")
+	keys.clear()
+	for a: Dictionary in Achievements.check(p):
+		keys.append(a.key)
+	check(keys.has("lamp_complete") and keys.has("hamster_dad"), "goal and humor-flag achievements")
+	var r := Progress.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check(Achievements.check(r).is_empty() and r.achievements.unlocked.size() == 4, "unlocks persist across reload")
+
+
+class FakePlatform extends PlatformAchievements:
+	var calls := 0
+
+	func is_available() -> bool:
+		return true
+
+	func unlock(_key: String) -> bool:
+		calls += 1
+		return true
