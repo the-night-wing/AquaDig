@@ -1,0 +1,47 @@
+[
+	{
+		"id": "lamp",
+		"chapter": "Chapter 1",
+		"title": "A Little Light",
+		"desc": "Repair Pip's study lamp and buy a schoolbag that doesn't leak pencils.",
+		"cost": 150,
+		"requires": {},
+		"journal": "Pip's lamp works again. She read until midnight and then pretended she didn't."
+	},
+	{
+		"id": "computer",
+		"chapter": "Chapter 2",
+		"title": "Lines and Letters",
+		"desc": "A modest second-hand computer for Pip's school project.",
+		"cost": 950,
+		"requires": {"discoveries": 1},
+		"journal": "The computer arrived. It has more memory than Dad. Pip says this is not a high bar."
+	},
+	{
+		"id": "roof",
+		"chapter": "Chapter 3",
+		"title": "Rainy Tuesdays",
+		"desc": "Fix the leaky roof so the bucket can retire.",
+		"cost": 1600,
+		"requires": {"discoveries": 3},
+		"journal": "No more indoor rain. The bucket has been promoted to flower pot."
+	},
+	{
+		"id": "tuition",
+		"chapter": "Chapter 4",
+		"title": "The Deep Scholarship",
+		"desc": "Fund Pip's marine science course in the big city.",
+		"cost": 3000,
+		"requires": {"artifact": "brass_compass"},
+		"journal": "Family dinner. Pip got into the course. Luma cried. Miso said it was the onions. There were no onions."
+	},
+	{
+		"id": "house",
+		"chapter": "Chapter 5",
+		"title": "A Home for Tomorrow",
+		"desc": "Fix up the whole house and Miso's workshop.",
+		"cost": 6000,
+		"requires": {"discoveries": 8},
+		"journal": "The house is warm, the workshop is tidy, and the Teakettle still sounds like a kettle. Some things should never change."
+	}
+]

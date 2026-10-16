@@ -1,0 +1,184 @@
+extends CanvasLayer
+## In-dive HUD: oxygen, cargo, depth, shells, toasts, radio chatter,
+## dock + pause buttons, touch arrows and the pause menu.
+
+signal dock_pressed
+signal pause_toggled(paused: bool)
+signal rescue_requested
+
+var root: Control
+var _oxygen_bar: ProgressBar
+var _oxygen_label: Label
+var _cargo_label: Label
+var _depth_label: Label
+var _shells_label: Label
+var _toast: Label
+var _radio_panel: PanelContainer
+var _radio_speaker: Label
+var _radio_text: Label
+var _dock_button: Button
+var _pause_menu: Control
+var _radio_time := 0.0
+var _fill_style: StyleBoxFlat
+var _t := 0.0
+var _underwater := false
+
+
+func _ready() -> void:
+	layer = 10
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = UiKit.theme()
+	add_child(root)
+
+	var top := PanelContainer.new()
+	top.add_theme_stylebox_override("panel", UiKit.panel_box(Color(0.06, 0.18, 0.24, 0.85), 16))
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 10
+	top.offset_right = -10
+	top.offset_top = 10
+	root.add_child(top)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	top.add_child(col)
+
+	var row1 := HBoxContainer.new()
+	col.add_child(row1)
+	var o2 := UiKit.label("O2", 20, UiKit.ACCENT)
+	row1.add_child(o2)
+	_oxygen_bar = ProgressBar.new()
+	_oxygen_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_oxygen_bar.custom_minimum_size = Vector2(0, 26)
+	_oxygen_bar.show_percentage = false
+	_fill_style = UiKit._box(UiKit.GOOD, 8, UiKit.GOOD, 0, 2)
+	_oxygen_bar.add_theme_stylebox_override("fill", _fill_style)
+	row1.add_child(_oxygen_bar)
+	_oxygen_label = UiKit.label("100s", 18)
+	_oxygen_label.custom_minimum_size = Vector2(58, 0)
+	_oxygen_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row1.add_child(_oxygen_label)
+	var pause := UiKit.secondary(UiKit.button("II", func() -> void: set_paused(true), 40))
+	pause.custom_minimum_size = Vector2(48, 40)
+	row1.add_child(pause)
+
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 18)
+	col.add_child(row2)
+	_depth_label = UiKit.label("Depth 0 m", 18, UiKit.TEXT)
+	_cargo_label = UiKit.label("Cargo 0/10", 18, UiKit.TEXT)
+	_shells_label = UiKit.label("0 shells", 18, UiKit.ACCENT)
+	for l: Label in [_depth_label, _cargo_label, _shells_label]:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row2.add_child(l)
+
+	_toast = UiKit.label("", 18, UiKit.TEXT, true)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_toast.offset_top = 112
+	_toast.offset_left = 24
+	_toast.offset_right = -24
+	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_toast.add_theme_constant_override("outline_size", 6)
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_toast)
+
+	_radio_panel = PanelContainer.new()
+	_radio_panel.add_theme_stylebox_override("panel", UiKit.panel_box(Color(0.12, 0.08, 0.2, 0.88), 14))
+	_radio_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_radio_panel.offset_left = 12
+	_radio_panel.offset_right = -12
+	_radio_panel.offset_bottom = -250
+	_radio_panel.offset_top = -340
+	_radio_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_panel.visible = false
+	root.add_child(_radio_panel)
+	var rbox := VBoxContainer.new()
+	_radio_panel.add_child(rbox)
+	_radio_speaker = UiKit.label("", 16, UiKit.ACCENT)
+	_radio_text = UiKit.label("", 17, UiKit.TEXT, true)
+	rbox.add_child(_radio_speaker)
+	rbox.add_child(_radio_text)
+
+	_dock_button = UiKit.button("Dock & sell", func() -> void: dock_pressed.emit(), 64)
+	_dock_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_dock_button.offset_left = -110
+	_dock_button.offset_right = 110
+	_dock_button.offset_top = -150
+	_dock_button.offset_bottom = -82
+	root.add_child(_dock_button)
+
+	var pad := preload("res://scripts/ui/touch_pad.gd").new()
+	add_child(pad)
+
+
+func refresh(sim: DiveSim, delta: float) -> void:
+	_t += delta
+	_underwater = not sim.at_surface()
+	var p := sim.progress
+	_oxygen_bar.max_value = p.oxygen_max()
+	_oxygen_bar.value = sim.oxygen
+	_oxygen_label.text = "%ds" % ceili(sim.oxygen)
+	var ratio := sim.oxygen_ratio()
+	var col := UiKit.GOOD
+	if ratio < 0.15:
+		col = UiKit.WARN.lerp(Color("ffb199"), 0.5 + 0.5 * sin(_t * 6.0))
+	elif ratio < 0.3:
+		col = UiKit.WARN
+	elif ratio < 0.55:
+		col = UiKit.ACCENT
+	_fill_style.bg_color = col
+	_depth_label.text = "Depth %d m" % sim.depth()
+	_cargo_label.text = "Cargo %d/%d" % [sim.cargo.size(), p.cargo_max()]
+	_cargo_label.add_theme_color_override("font_color", UiKit.WARN if sim.cargo.size() >= p.cargo_max() else UiKit.TEXT)
+	_shells_label.text = "%d shells" % p.shells
+	_toast.text = sim.message if sim.message_time > 0.0 else ""
+	_toast.modulate.a = clampf(sim.message_time * 2.0, 0.0, 1.0)
+	_dock_button.visible = sim.at_surface() and sim.result == DiveSim.Result.NONE and _pause_menu == null
+	_dock_button.text = "Dock & sell (%d)" % sim.cargo_value() if not sim.cargo.is_empty() else "Dock at home"
+	if _radio_time > 0.0:
+		_radio_time -= delta
+		_radio_panel.modulate.a = clampf(_radio_time, 0.0, 1.0)
+		if _radio_time <= 0.0:
+			_radio_panel.visible = false
+
+
+func show_radio(line: Dictionary) -> void:
+	var speaker: String = line.get("speaker", "Radio")
+	_radio_speaker.text = "RADIO  ·  " + speaker
+	_radio_speaker.add_theme_color_override("font_color", UiKit.speaker_color(speaker))
+	_radio_text.text = line.get("text", "")
+	_radio_panel.visible = true
+	_radio_time = 6.5
+
+
+func set_paused(on: bool) -> void:
+	if on and _pause_menu == null:
+		var m := UiKit.modal(root, "Paused", 400)
+		_pause_menu = m[0]
+		var box: VBoxContainer = m[1]
+		box.add_child(UiKit.label("The ocean waits. Oxygen does too — it's paused.", 17, UiKit.MUTED, true))
+		box.add_child(UiKit.button("Resume", func() -> void: set_paused(false)))
+		var sfx := CheckButton.new()
+		sfx.text = "Sound effects"
+		sfx.button_pressed = Game.progress.prefs.sfx
+		sfx.toggled.connect(func(v: bool) -> void: Game.progress.prefs.sfx = v)
+		box.add_child(sfx)
+		var shake := CheckButton.new()
+		shake.text = "Reduce screen shake"
+		shake.button_pressed = Game.progress.prefs.reduced_shake
+		shake.toggled.connect(func(v: bool) -> void: Game.progress.prefs.reduced_shake = v)
+		box.add_child(shake)
+		if _underwater:
+			box.add_child(UiKit.secondary(UiKit.button("Call the rescue buoy (lose cargo)", func() -> void:
+				set_paused(false)
+				rescue_requested.emit())))
+		pause_toggled.emit(true)
+	elif not on and _pause_menu != null:
+		_pause_menu.queue_free()
+		_pause_menu = null
+		pause_toggled.emit(false)
+
+
+func is_paused() -> bool:
+	return _pause_menu != null

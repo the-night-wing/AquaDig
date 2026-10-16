@@ -1,0 +1,236 @@
+{
+	"_comment": "Humorous events. 'away_news' plays when Miso docks ('while you were in the depths'). Effects may give small shells or set cosmetic home flags; they never take anything away. 'followup' queues another news item for the next dock.",
+	"away_news": [
+		{
+			"id": "wife_pregnant",
+			"once": true,
+			"min_dives": 2,
+			"lines": [
+				{"speaker": "Nori", "text": "Miso! Big news! Your wife got pregnant while you were in the depths!"},
+				{"speaker": "Miso", "text": "I was gone for four minutes."},
+				{"speaker": "Nori", "text": "Cats are fast."}
+			],
+			"followup": "wife_pregnant_2"
+		},
+		{
+			"id": "daughter_pregnant",
+			"once": true,
+			"min_dives": 1,
+			"lines": [
+				{"speaker": "Nori", "text": "Miso, sit down. Your daughter got pregnant."},
+				{"speaker": "Miso", "text": "WHAT?!"},
+				{"speaker": "Nori", "text": "...'s hamster. Pip's hamster got pregnant. Eleven babies."},
+				{"speaker": "Pip", "text": "I named them all Miso. Miso One through Miso Eleven."},
+				{"speaker": "Miso", "text": "I need to sit down. In the ocean. For a long time."}
+			],
+			"effect": {"flag": "hamsters"}
+		},
+		{
+			"id": "couch",
+			"lines": [
+				{"speaker": "Luma", "text": "While you were down there I rearranged the furniture."},
+				{"speaker": "Luma", "text": "The couch is in the kitchen now. Nobody knows how. It doesn't fit through any door."}
+			]
+		},
+		{
+			"id": "sub_divorce",
+			"lines": [
+				{"speaker": "Old Brine", "text": "Your submarine called while you were out."},
+				{"speaker": "Miso", "text": "I was IN the submarine."},
+				{"speaker": "Old Brine", "text": "It wants a divorce. Says you never oil its feelings."}
+			]
+		},
+		{
+			"id": "toaster",
+			"lines": [
+				{"speaker": "Pip", "text": "Dad! I taught the toaster to meow!"},
+				{"speaker": "Luma", "text": "It only meows when the bread is on fire. So it's a smoke alarm now. A very smug one."}
+			]
+		},
+		{
+			"id": "seagull",
+			"lines": [
+				{"speaker": "Nori", "text": "A seagull stole your lunch while you were diving."},
+				{"speaker": "Nori", "text": "Then it came back for the napkin. Then for the table. It's building something."}
+			]
+		},
+		{
+			"id": "grandma_sock",
+			"lines": [
+				{"speaker": "Luma", "text": "Grandma Mochi mailed you 15 shells. In a sock."},
+				{"speaker": "Luma", "text": "The sock is also a gift. It is still warm. Do not ask."}
+			],
+			"effect": {"shells": 15}
+		},
+		{
+			"id": "tax_office",
+			"lines": [
+				{"speaker": "Radio", "text": "Shellhaven Tax Office here. We'd like 10% of your fish."},
+				{"speaker": "Miso", "text": "I don't have any fish."},
+				{"speaker": "Radio", "text": "(muffled laughter) ...We'll be in touch."}
+			]
+		},
+		{
+			"id": "astronaut",
+			"lines": [
+				{"speaker": "Pip", "text": "I told my class you're an astronaut."},
+				{"speaker": "Pip", "text": "So could you please start going UP instead? Just for show-and-tell."}
+			]
+		},
+		{
+			"id": "weather",
+			"lines": [
+				{"speaker": "Radio", "text": "Shellhaven weather report: one hundred percent chance of wet."},
+				{"speaker": "Radio", "text": "...Gerald, we are underwater. Why do we even do this segment."}
+			]
+		},
+		{
+			"id": "vintage_boots",
+			"lines": [
+				{"speaker": "Nori", "text": "I sold your old boots at the market as 'vintage captain wear'."},
+				{"speaker": "Nori", "text": "Here's your cut. Eight shells. The boots are in a museum now. A small one. It's my shed."}
+			],
+			"effect": {"shells": 8}
+		},
+		{
+			"id": "mother_in_law",
+			"lines": [
+				{"speaker": "Luma", "text": "My mother is visiting this weekend."},
+				{"speaker": "Luma", "text": "I'm just saying. The ocean is very big. It has a lot of room. For long dives."}
+			]
+		},
+		{
+			"id": "bolt",
+			"lines": [
+				{"speaker": "Old Brine", "text": "Found a bolt on the dock. Pretty sure it's from your sub."},
+				{"speaker": "Old Brine", "text": "Pretty sure it's important. Anyway. Good luck down there."}
+			]
+		},
+		{
+			"id": "medal",
+			"lines": [
+				{"speaker": "Pip", "text": "I made you a medal! It says 'World's Okayest Diver'."},
+				{"speaker": "Pip", "text": "'Best' didn't fit. I'm not saying that's why. But it didn't fit."}
+			],
+			"effect": {"flag": "medal"}
+		},
+		{
+			"id": "sweater",
+			"lines": [
+				{"speaker": "Luma", "text": "The neighbor's cat is wearing your sweater."},
+				{"speaker": "Luma", "text": "He looks better in it. I just thought you should hear it from me."}
+			]
+		},
+		{
+			"id": "mermaid",
+			"lines": [
+				{"speaker": "Nori", "text": "I saw a mermaid last night! Big eyes, wet fur, terrible singing!"},
+				{"speaker": "Luma", "text": "That was Miso. In the bathroom window. At 3 AM. Looking for his socks."}
+			]
+		},
+		{
+			"id": "volcano",
+			"lines": [
+				{"speaker": "Pip", "text": "Science fair update: my volcano erupted early."},
+				{"speaker": "Pip", "text": "The principal is orange now. I got an A. I think the A was a hostage situation."}
+			]
+		},
+		{
+			"id": "crab_complaint",
+			"min_dives": 3,
+			"lines": [
+				{"speaker": "Radio", "text": "In local news: a crab has filed a noise complaint against 'the yellow kettle'."},
+				{"speaker": "Radio", "text": "The council will review it. The council is also a crab."}
+			]
+		},
+		{
+			"id": "hit_song",
+			"lines": [
+				{"speaker": "Old Brine", "text": "Your propeller makes a noise like a kettle having a crisis."},
+				{"speaker": "Old Brine", "text": "I recorded it. It's number one on Shellhaven Radio. Royalties: zero. Fame: tremendous."}
+			]
+		},
+		{
+			"id": "fish_union",
+			"lines": [
+				{"speaker": "Radio", "text": "Fish market prices are up! Not for you. For the fish."},
+				{"speaker": "Radio", "text": "They've unionized. Demands include 'fewer nets' and 'a dental plan'."}
+			]
+		},
+		{
+			"id": "electricity",
+			"lines": [
+				{"speaker": "Luma", "text": "I paid the electricity bill. Then the electricity paid us back five shells."},
+				{"speaker": "Luma", "text": "Something is very wrong with the wiring. I'm not complaining."}
+			],
+			"effect": {"shells": 5}
+		},
+		{
+			"id": "roof_cat",
+			"requires_not_goal": "roof",
+			"lines": [
+				{"speaker": "Luma", "text": "The roof leaked onto the cat again."},
+				{"speaker": "Miso", "text": "We don't have a cat."},
+				{"speaker": "Luma", "text": "We have Pip. Same thing, really. She hissed."}
+			]
+		},
+		{
+			"id": "hamster_update",
+			"requires_flag": "hamsters",
+			"lines": [
+				{"speaker": "Pip", "text": "Hamster update! Miso Seven learned to open the fridge."},
+				{"speaker": "Luma", "text": "Miso Seven is now our most employable family member."}
+			]
+		}
+	],
+	"followups": {
+		"wife_pregnant_2": {
+			"lines": [
+				{"speaker": "Luma", "text": "So. Nori told you I got pregnant."},
+				{"speaker": "Miso", "text": "He did. I've been holding my breath for two dives. Which is impressive, technically."},
+				{"speaker": "Luma", "text": "I said I got a PAGER. For emergencies. So I can reach you down there."},
+				{"speaker": "Luma", "text": "Also I ate the entire fish pie. So in a way, I am expecting. A nap."}
+			],
+			"effect": {"flag": "pager"}
+		}
+	},
+	"radio": [
+		{"speaker": "Luma", "text": "Are you wearing your scarf? I can't see you, but I know you're not."},
+		{"speaker": "Pip", "text": "Dad! A fish is staring at our window. Is that you?"},
+		{"speaker": "Old Brine", "text": "If you hear a clunk, that part was optional. Probably."},
+		{"speaker": "Nori", "text": "Bring me back a mermaid. Or a sandwich. I'm flexible."},
+		{"speaker": "Luma", "text": "Dinner at seven. It's fish. It's always fish. We live at the sea."},
+		{"speaker": "Pip", "text": "How deep are you? Deeper than my math homework?"},
+		{"speaker": "Radio", "text": "This is Shellhaven Radio. Next up: 'Under Pressure', dedicated to our submarine listeners."},
+		{"speaker": "Old Brine", "text": "That hissing is normal. That hissing is normal. ...Is it hissing? Describe the hissing."},
+		{"speaker": "Pip", "text": "Mom says I can't have a shark. Can you bring a small one? A pocket shark?"},
+		{"speaker": "Nori", "text": "Fun fact: crabs walk sideways because they're embarrassed. I made that up. Still true."},
+		{"speaker": "Radio", "text": "Public reminder: the ocean is wet. That's all. Stay safe out there."},
+		{"speaker": "Luma", "text": "Pip wants to know if the crab has a name. She suggests 'Gary'."},
+		{"speaker": "Old Brine", "text": "Round drill's purring nicely today. Don't tell it I said that, it'll get ideas."},
+		{"speaker": "Pip", "text": "Dad, if you find a pirate skeleton, can I keep the hat? Not the skeleton. Just the hat."},
+		{"speaker": "Luma", "text": "The hamsters are fine. Do not ask how many there are now.", "requires_flag": "hamsters"},
+		{"speaker": "Luma", "text": "Testing the pager. Beep. Did it beep? I'm saying beep out loud. Beep.", "requires_flag": "pager"}
+	],
+	"rescue": [
+		{"speaker": "Old Brine", "text": "The rescue buoy towed you home. A seagull rode on top the whole way like a tiny admiral."},
+		{"speaker": "Old Brine", "text": "Rescued! Free of charge. I did take a photo for the harbor newsletter, though."},
+		{"speaker": "Pip", "text": "You got towed home upside down! Was that a stunt? Tell me it was a stunt."},
+		{"speaker": "Luma", "text": "You came back with no cargo, no air, and a starfish on your helmet. One out of three, dear."},
+		{"speaker": "Nori", "text": "The buoy found you snoring at the bottom. Says you were 'resting your eyes'. For the whole ocean."}
+	],
+	"curios": [
+		{"id": "left_sock", "name": "A single sock (left)", "value": 3, "text": "Its partner is out there. Somewhere. Waiting."},
+		{"id": "rubber_duck", "name": "Rubber duck", "value": 12, "text": "Squeaks in a minor key. Has seen things."},
+		{"id": "bottle_message", "name": "Message in a bottle", "value": 20, "text": "It says: 'Help, I'm stuck in a bottle factory.'"},
+		{"id": "tiny_anchor", "name": "Suspiciously tiny anchor", "value": 15, "text": "Belongs to a ship roughly the size of a loaf of bread."},
+		{"id": "dentures", "name": "Pirate dentures", "value": 25, "text": "Still grinning. Still arrr-ing, faintly."},
+		{"id": "remote", "name": "TV remote", "value": 10, "text": "So THAT'S where it went. Grandpa looked for it since 1987."},
+		{"id": "dad_mug", "name": "'World's Best Dad' mug", "value": 30, "text": "Chipped. Someone, somewhere, believed in someone."},
+		{"id": "phone", "name": "'Waterproof' phone", "value": 8, "text": "It was not. 14 missed calls from 'Mom'."},
+		{"id": "golden_fork", "name": "Golden fork", "value": 40, "text": "For eating extremely fancy seaweed."},
+		{"id": "treasure_map", "name": "Treasure map", "value": 18, "text": "X marks the spot. The spot is labeled 'down'. Helpful."},
+		{"id": "spork", "name": "Spork of destiny", "value": 22, "text": "Neither spoon nor fork. Fully committed to both."},
+		{"id": "ballet_slipper", "name": "Tiny ballet slipper", "value": 9, "text": "Some octopus is now one shoe short of eight."}
+	]
+}

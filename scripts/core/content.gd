@@ -1,0 +1,49 @@
+class_name Content
+extends RefCounted
+## Read-only game content loaded from res://data JSON files (cached).
+
+static var _cache: Dictionary = {}
+
+
+static func load_json(path: String) -> Variant:
+	if _cache.has(path):
+		return _cache[path]
+	var text := FileAccess.get_file_as_string(path)
+	var data: Variant = JSON.parse_string(text)
+	if data == null:
+		push_error("Content: failed to parse %s" % path)
+	_cache[path] = data
+	return data
+
+
+static func goals() -> Array:
+	var data: Variant = load_json("res://data/family_goals.json")
+	return data if data is Array else []
+
+
+static func goal(id: String) -> Dictionary:
+	for g: Dictionary in goals():
+		if g.get("id", "") == id:
+			return g
+	return {}
+
+
+static func humor() -> Dictionary:
+	var data: Variant = load_json("res://data/humor.en.json")
+	return data if data is Dictionary else {}
+
+
+static func dialogue() -> Dictionary:
+	var data: Variant = load_json("res://data/dialogue.en.json")
+	return data if data is Dictionary else {}
+
+
+## Dialogue lines for a key; supports "group/key" paths such as "goal_complete/lamp".
+static func lines(key: String) -> Array:
+	var node: Variant = dialogue()
+	for part in key.split("/"):
+		if node is Dictionary and node.has(part):
+			node = node[part]
+		else:
+			return []
+	return node if node is Array else []

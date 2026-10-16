@@ -1,0 +1,441 @@
+extends Control
+## Family home / harbor hub: the visible home, the current goal, menus for
+## goals, workshop upgrades, fishing net, scrapbook, talk and settings, and the
+## dialogue player for queued homecoming scenes.
+
+signal dive_requested
+
+var _painter: Control
+var _shells_label: Label
+var _goal_label: Label
+var _goal_bar: ProgressBar
+var _hint_label: Label
+var _modal: Control
+var _dialogue: Control
+var _dlg_title: Label
+var _dlg_speaker: Label
+var _dlg_text: Label
+var _scene_lines: Array = []
+var _line_index := 0
+var _net_button: Button
+var _talk_index := -1
+
+
+func _ready() -> void:
+	theme = UiKit.theme()
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = UiKit.BG
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 12)
+	add_child(margin)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	margin.add_child(col)
+
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	var title := UiKit.label("Shellhaven", 26, UiKit.ACCENT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	_shells_label = UiKit.label("0 shells", 24, UiKit.TEXT)
+	top.add_child(_shells_label)
+
+	var goal_row := VBoxContainer.new()
+	goal_row.add_theme_constant_override("separation", 2)
+	col.add_child(goal_row)
+	_goal_label = UiKit.label("", 17, UiKit.MUTED)
+	goal_row.add_child(_goal_label)
+	_goal_bar = ProgressBar.new()
+	_goal_bar.custom_minimum_size = Vector2(0, 14)
+	_goal_bar.show_percentage = false
+	goal_row.add_child(_goal_bar)
+
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UiKit.panel_box(Color("2a1c17"), 16))
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(frame)
+	_painter = preload("res://scripts/home/home_painter.gd").new()
+	_painter.progress = Game.progress
+	_painter.custom_minimum_size = Vector2(0, 300)
+	_painter.mouse_filter = Control.MOUSE_FILTER_STOP
+	_painter.character_tapped.connect(_talk_to)
+	frame.add_child(_painter)
+
+	_hint_label = UiKit.label("", 18, UiKit.TEXT, true)
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_hint_label)
+
+	var dive := UiKit.button("Dive!", func() -> void: dive_requested.emit(), 68)
+	dive.add_theme_font_size_override("font_size", 28)
+	col.add_child(dive)
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	col.add_child(grid)
+	var buttons := [
+		["Family", _open_goals], ["Workshop", _open_workshop], ["Net", _open_net],
+		["Scrapbook", _open_scrapbook], ["Talk", func() -> void: _talk_to("")], ["Settings", _open_settings],
+	]
+	for b: Array in buttons:
+		var btn := UiKit.secondary(UiKit.button(b[0], b[1], 52))
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(btn)
+		if b[0] == "Net":
+			_net_button = btn
+
+	_build_dialogue()
+	Game.changed.connect(_refresh)
+	_refresh()
+	_play_next_scene()
+
+
+func _process(_delta: float) -> void:
+	# Keep the net counter live while the home screen is open.
+	if Engine.get_process_frames() % 60 == 0:
+		Game.progress.net_advance(Game.time.now_utc())
+		_refresh_net_button()
+
+
+func _refresh() -> void:
+	var p := Game.progress
+	_shells_label.text = "%d shells" % p.shells
+	var g := p.current_goal()
+	if g.is_empty():
+		_goal_label.text = "Every family goal complete. The Teakettle hums happily."
+		_goal_bar.max_value = 1.0
+		_goal_bar.value = 1.0
+	else:
+		var state := p.goal_state(g.id)
+		_goal_label.text = "%s — %s: %d / %d shells%s" % [g.chapter, g.title, mini(p.shells, int(g.cost)), int(g.cost), "  (READY!)" if state == "ready" else ""]
+		_goal_bar.max_value = float(g.cost)
+		_goal_bar.value = minf(p.shells, float(g.cost))
+	_hint_label.text = _what_next()
+	_refresh_net_button()
+	_painter.queue_redraw()
+
+
+func _refresh_net_button() -> void:
+	var p := Game.progress
+	if not p.net.unlocked:
+		_net_button.text = "Net (locked)"
+	elif int(p.net.stored) > 0:
+		_net_button.text = "Net (%d fish)" % int(p.net.stored)
+	else:
+		_net_button.text = "Net"
+
+
+func _what_next() -> String:
+	var p := Game.progress
+	if int(p.stats.dives) == 0:
+		return "Take the Teakettle out for its first dive. Hold DOWN to drill!"
+	var g := p.current_goal()
+	if not g.is_empty() and p.goal_state(g.id) == "ready":
+		return "You can afford \"%s\"! Open Family to give it to the family." % g.title
+	if not g.is_empty() and p.shells >= int(g.cost) and not p.goal_requirements_met(g):
+		return "Enough shells for \"%s\", but it also needs: %s." % [g.title, _requirement_text(g)]
+	if p.net.unlocked and int(p.net.stored) >= p.net_capacity():
+		return "The fishing net is full. Collect it before the fish unionize."
+	for key: String in ["drill", "oxygen", "cargo"]:
+		if p.can_buy_upgrade(key):
+			return "Old Brine can upgrade your %s in the Workshop." % key
+	if not p.treasures.has(DiveSim.TREASURE_ID) and int(p.stats.deepest_m) >= 30:
+		return "Rumor says a crab guards something shiny around 38 m, to the east."
+	if g.is_empty():
+		return "Dive for fun. Find odd things. Bring home stories."
+	return "Dive for shells. Next goal: %s." % g.title
+
+
+func _requirement_text(g: Dictionary) -> String:
+	var req: Dictionary = g.get("requires", {})
+	var parts: PackedStringArray = []
+	if req.has("discoveries"):
+		parts.append("%d/%d discoveries" % [mini(Game.progress.discoveries.size(), int(req.discoveries)), int(req.discoveries)])
+	if req.has("artifact"):
+		parts.append("Grandpa's brass compass" + (" (found)" if Game.progress.artifacts.has(req.artifact) else " (somewhere near the crab...)"))
+	return ", ".join(parts)
+
+
+# --- Dialogue ---------------------------------------------------------------
+
+func _build_dialogue() -> void:
+	_dialogue = Control.new()
+	_dialogue.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dialogue.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dialogue.visible = false
+	add_child(_dialogue)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.35)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dialogue.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.panel_box(Color(0.07, 0.2, 0.26, 0.97), 18))
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.offset_left = 14
+	panel.offset_right = -14
+	panel.offset_top = -300
+	panel.offset_bottom = -16
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dialogue.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	panel.add_child(box)
+	_dlg_title = UiKit.label("", 16, UiKit.MUTED)
+	box.add_child(_dlg_title)
+	_dlg_speaker = UiKit.label("", 24, UiKit.ACCENT)
+	box.add_child(_dlg_speaker)
+	_dlg_text = UiKit.label("", 21, UiKit.TEXT, true)
+	_dlg_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(_dlg_text)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var skip := UiKit.secondary(UiKit.button("Skip", _skip_scene, 46))
+	skip.custom_minimum_size.x = 100
+	row.add_child(skip)
+	var next := UiKit.button("Next", _next_line, 46)
+	next.custom_minimum_size.x = 120
+	row.add_child(next)
+	_dialogue.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_next_line())
+
+
+func _play_next_scene() -> void:
+	if Game.home_queue.is_empty():
+		_dialogue.visible = false
+		_refresh()
+		return
+	var scene: Dictionary = Game.home_queue.pop_front()
+	_scene_lines = scene.get("lines", [])
+	_line_index = 0
+	_dlg_title.text = scene.get("title", "")
+	if _scene_lines.is_empty():
+		_play_next_scene()
+		return
+	_dialogue.visible = true
+	_show_line()
+
+
+func _show_line() -> void:
+	var line: Dictionary = _scene_lines[_line_index]
+	var speaker: String = line.get("speaker", "")
+	_dlg_speaker.text = speaker
+	_dlg_speaker.visible = speaker != ""
+	_dlg_speaker.add_theme_color_override("font_color", UiKit.speaker_color(speaker))
+	_dlg_text.text = line.get("text", "")
+	_dlg_text.add_theme_color_override("font_color", UiKit.TEXT if speaker != "" else UiKit.MUTED)
+	if speaker in ["Pip", "Luma", "Miso"]:
+		_painter.bounce(speaker)
+	Sfx.play("click", 1.4)
+
+
+func _next_line() -> void:
+	_line_index += 1
+	if _line_index >= _scene_lines.size():
+		_play_next_scene()
+	else:
+		_show_line()
+
+
+func _skip_scene() -> void:
+	_line_index = _scene_lines.size()
+	_play_next_scene()
+
+
+func _talk_to(who: String) -> void:
+	var pool: Array = []
+	for line: Dictionary in Content.lines("talk"):
+		if who == "" or line.get("speaker", "") == who:
+			pool.append(line)
+	if who == "Miso":
+		pool = [{"speaker": "Miso", "text": ["One more dive. Then dinner. Then one more dive.", "I'm not lost. I'm exploring with confidence.", "The drill is round so it hugs the rock. Gently. Violently. Gently.", "Somewhere down there is a sock with my name on it."][Game.rng.randi_range(0, 3)]}]
+	if pool.is_empty():
+		return
+	_talk_index = (_talk_index + 1 + Game.rng.randi_range(0, pool.size() - 1)) % pool.size()
+	Game.home_queue.append({"title": "", "lines": [pool[_talk_index]]})
+	_play_next_scene()
+
+
+# --- Modals -----------------------------------------------------------------
+
+func _close_modal() -> void:
+	if _modal != null:
+		_modal.queue_free()
+		_modal = null
+	_refresh()
+
+
+func _open(title: String) -> VBoxContainer:
+	_close_modal()
+	var m := UiKit.modal(self, title, 500)
+	_modal = m[0]
+	return m[1]
+
+
+func _close_row(box: VBoxContainer) -> void:
+	box.add_child(UiKit.secondary(UiKit.button("Close", _close_modal, 48)))
+
+
+func _open_goals() -> void:
+	var box := _open("Family Goals")
+	var p := Game.progress
+	for g: Dictionary in Content.goals():
+		var state := p.goal_state(g.id)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiKit.panel_box(UiKit.PANEL_LIGHT if state != "locked" else Color("12313d"), 12))
+		box.add_child(card)
+		var v := VBoxContainer.new()
+		card.add_child(v)
+		if state == "locked":
+			v.add_child(UiKit.label("%s — ???" % g.chapter, 18, UiKit.MUTED))
+			continue
+		v.add_child(UiKit.label("%s — %s" % [g.chapter, g.title], 20, UiKit.GOOD if state == "done" else UiKit.ACCENT))
+		v.add_child(UiKit.label(g.desc, 16, UiKit.TEXT, true))
+		if state == "done":
+			v.add_child(UiKit.label("Done! Look around the house.", 16, UiKit.GOOD))
+			continue
+		var cost_line := "%d / %d shells" % [mini(p.shells, int(g.cost)), int(g.cost)]
+		if not g.get("requires", {}).is_empty():
+			cost_line += "  ·  " + _requirement_text(g)
+		v.add_child(UiKit.label(cost_line, 16, UiKit.MUTED, true))
+		var give := UiKit.button("Give to Family (%d)" % int(g.cost), func() -> void:
+			if Game.give_to_family(g.id):
+				Sfx.play("treasure")
+				_close_modal()
+				_play_next_scene(), 48)
+		give.disabled = state != "ready"
+		v.add_child(give)
+	box.add_child(UiKit.label("No deadlines. The family is happy to wait — and happier when you visit.", 15, UiKit.MUTED, true))
+	_close_row(box)
+
+
+func _open_workshop() -> void:
+	var box := _open("Old Brine's Workshop")
+	var p := Game.progress
+	var info := {
+		"drill": ["Round Drill", "Bigger, faster burr. Chews rock instead of politely asking."],
+		"oxygen": ["Oxygen Tank", "+65 seconds of air per level."],
+		"cargo": ["Cargo Hold", "+8 slots for ore and odd things."],
+	}
+	for key: String in ["drill", "oxygen", "cargo"]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		box.add_child(row)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(v)
+		v.add_child(UiKit.label("%s  Lv %d/%d" % [info[key][0], p.levels[key], Progress.MAX_LEVEL], 20, UiKit.ACCENT))
+		v.add_child(UiKit.label(info[key][1], 15, UiKit.MUTED, true))
+		var maxed: bool = p.levels[key] >= Progress.MAX_LEVEL
+		var b := UiKit.button("MAX" if maxed else "%d" % p.upgrade_cost(key), func() -> void:
+			if Game.progress.buy_upgrade(key):
+				Sfx.play("buy")
+				Game.save_game()
+				Game.notify_changed()
+				_open_workshop(), 52)
+		b.custom_minimum_size.x = 96
+		b.disabled = not p.can_buy_upgrade(key)
+		row.add_child(b)
+	var quips := ["\"Your grandpa's drill was pointy. Pointy is for amateurs.\"", "\"Upgrades or family? Both, kid. One at a time.\"", "\"I'm not saying it's held together by tape. I'm saying the tape is load-bearing.\""]
+	box.add_child(UiKit.label("Old Brine: " + quips[Game.rng.randi_range(0, quips.size() - 1)], 15, UiKit.MUTED, true))
+	_close_row(box)
+
+
+func _open_net() -> void:
+	var box := _open("Nori's Fishing Net")
+	var p := Game.progress
+	var now := Game.time.now_utc()
+	p.net_advance(now)
+	if not p.net.unlocked:
+		box.add_child(UiKit.label("Nori will lend you a net once you sell your first haul.", 18, UiKit.TEXT, true))
+		_close_row(box)
+		return
+	box.add_child(UiKit.label("%d / %d fish in the net" % [int(p.net.stored), p.net_capacity()], 24, UiKit.ACCENT))
+	var nxt := p.net_seconds_to_next()
+	var status := "Full! It stopped catching." if nxt < 0 else "Next fish in about %d min." % ceili(nxt / 60.0)
+	box.add_child(UiKit.label(status + " Fish sell for %d shells each." % Progress.FISH_VALUE, 16, UiKit.MUTED, true))
+	var claim := UiKit.button("Collect & sell", func() -> void:
+		var fish := Game.progress.net_claim(Game.time.now_utc())
+		if fish > 0:
+			Sfx.play("pickup")
+			Game.save_game()
+			Game.notify_changed()
+			var lines := [{"speaker": "Nori", "text": "%d fish! That's %d shells. One of them winked at me." % [fish, fish * Progress.FISH_VALUE]}]
+			Game.home_queue.append({"title": "Catch of the Day", "lines": lines})
+			_close_modal()
+			_play_next_scene(), 56)
+	claim.disabled = int(p.net.stored) <= 0
+	box.add_child(claim)
+	for kind: String in ["capacity", "efficiency"]:
+		if p.net_upgrade_available(kind):
+			var label := "Bigger net (+4 storage)" if kind == "capacity" else "Better knots (faster catch)"
+			var b := UiKit.secondary(UiKit.button("%s — %d" % [label, Progress.NET_UPGRADE_COST[kind]], func() -> void:
+				if Game.progress.buy_net_upgrade(kind, Game.time.now_utc()):
+					Sfx.play("buy")
+					Game.save_game()
+					Game.notify_changed()
+					_open_net(), 48))
+			b.disabled = p.shells < int(Progress.NET_UPGRADE_COST[kind])
+			box.add_child(b)
+	box.add_child(UiKit.label("The net works while you're away, up to 4 hours. It's a supplement, not a career.", 14, UiKit.MUTED, true))
+	_close_row(box)
+
+
+func _open_scrapbook() -> void:
+	var box := _open("Family Scrapbook")
+	var p := Game.progress
+	var s := p.stats
+	box.add_child(UiKit.label("Dives %d · Safe returns %d · Rescues %d · Deepest %d m · Ore %d · Discoveries %d" % [s.dives, s.safe_returns, s.rescues, s.deepest_m, s.ore_mined, p.discoveries.size()], 15, UiKit.MUTED, true))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 420)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 10)
+	scroll.add_child(list)
+	if p.journal.is_empty():
+		list.add_child(UiKit.label("Empty for now. Every good memory starts with a dive.", 17, UiKit.TEXT, true))
+	for i in range(p.journal.size() - 1, -1, -1):
+		var e: Dictionary = p.journal[i]
+		list.add_child(UiKit.label("Memory %d — %s" % [i + 1, e.get("title", "")], 18, UiKit.ACCENT, true))
+		list.add_child(UiKit.label(e.get("text", ""), 16, UiKit.TEXT, true))
+	_close_row(box)
+
+
+func _open_settings() -> void:
+	var box := _open("Settings")
+	var p := Game.progress
+	for pref: Array in [["sfx", "Sound effects"], ["reduced_shake", "Reduce screen shake"], ["story", "Story conversations"]]:
+		var c := CheckButton.new()
+		c.text = pref[1]
+		c.button_pressed = p.prefs[pref[0]]
+		c.toggled.connect(func(v: bool) -> void:
+			Game.progress.prefs[pref[0]] = v
+			Game.save_game())
+		box.add_child(c)
+	box.add_child(UiKit.label("Desktop: WASD / arrows to move & drill, E to dock, Esc to pause.", 14, UiKit.MUTED, true))
+	var reset := UiKit.secondary(UiKit.button("Erase save and start over", func() -> void: _confirm_reset(), 46))
+	box.add_child(reset)
+	_close_row(box)
+
+
+func _confirm_reset() -> void:
+	var box := _open("Start over?")
+	box.add_child(UiKit.label("This erases shells, upgrades, tunnels, goals and the scrapbook. The hamsters will forget you.", 17, UiKit.TEXT, true))
+	box.add_child(UiKit.button("Yes, erase everything", func() -> void:
+		Game.reset_game()
+		_painter.progress = Game.progress
+		_close_modal()
+		_play_next_scene(), 50))
+	_close_row(box)

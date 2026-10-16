@@ -1,0 +1,205 @@
+extends Node
+## Autoload "Game": owns the durable Progress, the WorldModel and save timing,
+## and turns dive results into home scenes (summaries, story, humor).
+
+signal changed
+
+const AUTOSAVE_SECONDS := 20.0
+
+var progress: Progress
+var world: WorldModel
+var time := TimeSource.new()
+var rng := RandomNumberGenerator.new()
+## The running dive, if any (set by the dive view) so it can be saved mid-dive.
+var active_sim: DiveSim = null
+## Scenes queued for the home screen: {"title": String, "lines": Array}.
+var home_queue: Array = []
+
+var _autosave := 0.0
+
+
+func _ready() -> void:
+	rng.randomize()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_input()
+	load_game()
+	get_tree().set_auto_accept_quit(false)
+
+
+func _process(delta: float) -> void:
+	_autosave += delta
+	if _autosave >= AUTOSAVE_SECONDS:
+		save_game()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			save_game()
+			get_tree().quit()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			save_game()
+
+
+func load_game() -> void:
+	var data := SaveService.load_data()
+	progress = Progress.from_dict(data) if not data.is_empty() else Progress.new()
+	world = WorldModel.new(progress.world_seed)
+	var mods: Variant = data.get("modified_tiles", [])
+	if mods is Array:
+		world.apply_modified(mods)
+	progress.net_advance(time.now_utc())
+	if data.is_empty():
+		queue_story("intro", "Shellhaven")
+
+
+func save_game() -> void:
+	_autosave = 0.0
+	if progress == null:
+		return
+	progress.net_advance(time.now_utc())
+	if active_sim != null and active_sim.result == DiveSim.Result.NONE:
+		progress.dive = active_sim.to_dict()
+	var data := progress.to_dict()
+	data["modified_tiles"] = world.modified_to_array()
+	SaveService.save(data)
+
+
+func reset_game() -> void:
+	SaveService.delete_all()
+	active_sim = null
+	home_queue.clear()
+	load_game()
+	changed.emit()
+
+
+func notify_changed() -> void:
+	changed.emit()
+
+
+## Queues a story dialogue once (respects the "story" preference).
+func queue_story(key: String, title: String = "") -> void:
+	if progress.seen_story.has(key):
+		return
+	progress.seen_story.append(key)
+	if not progress.prefs.story and key != "intro":
+		return
+	var lines := Content.lines(key)
+	if not lines.is_empty():
+		home_queue.append({"title": title, "lines": lines})
+
+
+func start_dive() -> DiveSim:
+	var sim := DiveSim.new(world, progress)
+	if progress.dive is Dictionary:
+		sim.load_dict(progress.dive)
+	active_sim = sim
+	return sim
+
+
+func on_dive_started() -> void:
+	progress.stats.dives += 1
+	save_game()
+
+
+## Ends the active dive: sells (or loses) cargo and queues the homecoming scenes.
+func finish_dive(sim: DiveSim) -> void:
+	var rescued := sim.result == DiveSim.Result.RESCUED
+	var lines: Array = []
+	if rescued:
+		progress.stats.rescues += 1
+		lines.append(Humor.rescue_line(rng))
+		var lost := sim.cargo.size()
+		var lost_text := "Unbanked cargo lost (%d items). Tunnels, upgrades and shells are safe." % lost if lost > 0 else "Nothing in the hold to lose. Tunnels, upgrades and shells are safe."
+		lines.append({"speaker": "", "text": lost_text})
+	else:
+		progress.stats.safe_returns += 1
+		var value := progress.sell_cargo(sim.cargo)
+		if value > 0:
+			lines.append({"speaker": "", "text": "Haul sold: %s — %d shells." % [_cargo_summary(sim.cargo), value]})
+		for item: Dictionary in sim.cargo:
+			if item.get("kind", "") == "curio" and not progress.discoveries.has(item.id):
+				progress.discoveries.append(item.id)
+				progress.add_journal("curio_" + str(item.id), str(item.get("name", "")), str(item.get("text", "")))
+				lines.append({"speaker": "Pip", "text": "Ooh, %s! That goes in the Museum of Odd Things." % str(item.get("name", "")).to_lower()})
+		if value > 0 and not progress.net.unlocked:
+			progress.unlock_net(time.now_utc())
+			progress.add_journal("first_haul", "The First Haul", "Miso sold his first copper. Nori lent us a fishing net with a bad back.")
+	if not lines.is_empty():
+		home_queue.append({"title": "Rescued!" if rescued else "Back at the dock", "lines": lines})
+	if rescued:
+		queue_story("first_rescue", "Nine Lives, One Buoy")
+	elif progress.net.unlocked:
+		queue_story("first_sale", "A Net Gain")
+
+	if sim.left_surface:
+		var news := Humor.pick_away_news(progress, rng)
+		if not news.is_empty():
+			var news_lines: Array = [{"speaker": "", "text": "Meanwhile, while you were in the depths..."}]
+			news_lines.append_array(news.lines)
+			home_queue.append({"title": "News from home", "lines": news_lines})
+
+	var delayed := progress.note_dock_visit_for_goals()
+	if delayed != "" and progress.prefs.story:
+		var dl := Content.lines("goal_delayed/" + delayed)
+		if not dl.is_empty():
+			home_queue.append({"title": "Meanwhile at home", "lines": dl})
+
+	progress.dive = null
+	active_sim = null
+	save_game()
+	changed.emit()
+
+
+func on_treasure_found() -> void:
+	progress.add_journal("treasure", "The Sunken Cache", "Grandpa's brass compass was in the crab's living room. It points down. Of course it does.")
+	queue_story("treasure", "Grandpa's Compass")
+	save_game()
+
+
+func give_to_family(goal_id: String) -> bool:
+	if not progress.complete_goal(goal_id):
+		return false
+	var lines := Content.lines("goal_complete/" + goal_id)
+	if not lines.is_empty():
+		home_queue.append({"title": Content.goal(goal_id).get("title", ""), "lines": lines})
+	save_game()
+	changed.emit()
+	return true
+
+
+func _cargo_summary(cargo: Array) -> String:
+	var counts := {}
+	var order: Array = []
+	for item: Dictionary in cargo:
+		var key: String = item.get("name", item.get("kind", "?")) if item.get("kind", "") == "curio" else str(item.get("kind", "?"))
+		if not counts.has(key):
+			order.append(key)
+		counts[key] = int(counts.get(key, 0)) + 1
+	var parts: PackedStringArray = []
+	for key: String in order:
+		parts.append("%d %s" % [counts[key], key] if counts[key] > 1 or key in ["copper", "gold"] else key)
+	return ", ".join(parts)
+
+
+func _setup_input() -> void:
+	var binds := {
+		"move_left": [KEY_A, KEY_LEFT],
+		"move_right": [KEY_D, KEY_RIGHT],
+		"move_up": [KEY_W, KEY_UP],
+		"move_down": [KEY_S, KEY_DOWN],
+		"pause": [KEY_ESCAPE, KEY_P],
+		"dock": [KEY_E, KEY_ENTER],
+	}
+	for action: String in binds:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for key: int in binds[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+	var pads := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "move_up": JOY_BUTTON_DPAD_UP, "move_down": JOY_BUTTON_DPAD_DOWN, "pause": JOY_BUTTON_START, "dock": JOY_BUTTON_A}
+	for action: String in pads:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = pads[action]
+		InputMap.action_add_event(action, jb)

@@ -1,0 +1,15 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Export output
+/build/
+*.apk
+*.aab
+
+# Downloaded archives
+*.zip
+
+# OS
+.DS_Store
+Thumbs.db

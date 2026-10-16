@@ -1,0 +1,87 @@
+{
+	"intro": [
+		{"speaker": "Pip", "text": "Does it actually go underwater?"},
+		{"speaker": "Miso", "text": "Of course. Getting it back up is the interesting part."},
+		{"speaker": "Luma", "text": "Please make the interesting part happen every time."},
+		{"speaker": "Old Brine", "text": "The Teakettle's drill is round now. Your grandpa's pointy one kept stabbing the fish. They complained."},
+		{"speaker": "Miso", "text": "Dig left, right and down. Never up. Swim back through my own tunnels. Easy."},
+		{"speaker": "Luma", "text": "And come home before the air runs out. That part is not optional."}
+	],
+	"first_sale": [
+		{"speaker": "Nori", "text": "Copper! Look at you, a real miner. Here, take my old fishing net."},
+		{"speaker": "Nori", "text": "Hang it by the dock. It catches fish while you're down there. Slowly. It has a bad back."},
+		{"speaker": "Miso", "text": "Passive income! Luma, we're investors now."},
+		{"speaker": "Luma", "text": "We're people with a net, dear."}
+	],
+	"first_rescue": [
+		{"speaker": "Old Brine", "text": "The buoy hauled you up. Ore's gone, kitten's fine. That's the right order of importance."},
+		{"speaker": "Luma", "text": "Next time, turn around while the bar is still yellow. Yellow means 'think about dinner'."}
+	],
+	"treasure": [
+		{"speaker": "Miso", "text": "Grandpa's brass compass! It was in the crab's living room the whole time."},
+		{"speaker": "Pip", "text": "It points down. Is it broken?"},
+		{"speaker": "Old Brine", "text": "It points to treasure, kid. Your grandpa just never found anything that wasn't down."}
+	],
+	"goal_complete": {
+		"lamp": [
+			{"speaker": "Pip", "text": "It's so bright! I can see my homework! ...Oh no, I can see my homework."},
+			{"speaker": "Miso", "text": "Light is a gift. Homework is the price."},
+			{"speaker": "Luma", "text": "Thank you, love. She's been reading by fridge light for a month."}
+		],
+		"computer": [
+			{"speaker": "Pip", "text": "It has enough memory to run my school project!"},
+			{"speaker": "Miso", "text": "Then it has more memory than your father."},
+			{"speaker": "Pip", "text": "You still remember where the sea is."},
+			{"speaker": "Miso", "text": "Most mornings."}
+		],
+		"roof": [
+			{"speaker": "Luma", "text": "Listen. ...Nothing. No drip. I almost miss it."},
+			{"speaker": "Pip", "text": "I don't. It dripped on my cereal for a year."},
+			{"speaker": "Miso", "text": "The bucket is retiring with full honors."}
+		],
+		"tuition": [
+			{"speaker": "Pip", "text": "I got in. Dad. I GOT IN."},
+			{"speaker": "Luma", "text": "Are you crying?"},
+			{"speaker": "Miso", "text": "It's the onions."},
+			{"speaker": "Luma", "text": "We're having fish."},
+			{"speaker": "Miso", "text": "Very emotional fish."}
+		],
+		"house": [
+			{"speaker": "Luma", "text": "Look at this place. Warm, dry, and only slightly fish-scented."},
+			{"speaker": "Pip", "text": "Dad, you did it. You actually did it."},
+			{"speaker": "Miso", "text": "We did it. I just pointed a round drill at the ground."},
+			{"speaker": "Old Brine", "text": "And the Teakettle still whistles. Never let anyone fix that."}
+		]
+	},
+	"goal_delayed": {
+		"lamp": [
+			{"speaker": "Pip", "text": "It's okay, Dad. I'm reading by the fridge light. It's very cold literature."}
+		],
+		"computer": [
+			{"speaker": "Pip", "text": "It's okay, Dad. I can finish the project at the library this week."},
+			{"speaker": "Miso", "text": "I know. But I have an idea."},
+			{"speaker": "Luma", "text": "That sentence has historically cost us three propellers."}
+		],
+		"roof": [
+			{"speaker": "Luma", "text": "The bucket is full again. I named it Gerald. We have a relationship now."}
+		],
+		"tuition": [
+			{"speaker": "Pip", "text": "The course can wait a little, Dad. The ocean isn't going anywhere. That's kind of its whole thing."}
+		],
+		"house": [
+			{"speaker": "Luma", "text": "No rush. The house has been crooked for forty years. It's used to it."}
+		]
+	},
+	"talk": [
+		{"speaker": "Pip", "text": "Dad, do fish get thirsty?"},
+		{"speaker": "Luma", "text": "You smell like copper and adventure. Mostly copper."},
+		{"speaker": "Old Brine", "text": "That sub of yours has more patches than a pirate's pajamas."},
+		{"speaker": "Nori", "text": "My cousin says there's a giant clam down there that collects spoons. My cousin also says a lot of things."},
+		{"speaker": "Pip", "text": "When I grow up I'm going to build a submarine that goes UP through rock."},
+		{"speaker": "Luma", "text": "Remember: oxygen first, treasure second, showing off a distant third."},
+		{"speaker": "Pip", "text": "I told my class you're a pirate. A nice one. Who pays taxes."},
+		{"speaker": "Old Brine", "text": "Round drill's better. Pointy ones get stuck. Like my opinions."},
+		{"speaker": "Luma", "text": "I'm proud of you. Now take your boots off, you're dripping on the cat."},
+		{"speaker": "Pip", "text": "If the crab is guarding something, maybe it's lonely. Have you tried saying hi?"}
+	]
+}

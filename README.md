@@ -1,0 +1,49 @@
+# AquaDig — Digging Kittens
+
+A cozy 2D mining game in **Godot 4.7.2 (GDScript, Compatibility renderer)**. Miso the cat dad pilots
+the Teakettle, a little yellow submarine with a **round burr drill**. He digs for copper, gold and odd
+junk, avoids a territorial crab, and spends what he earns on his family's home. All art is procedural; there are no sprites.
+
+Design spec: [docs/03_AquaDig_Godot4_Game_Design_and_Claude_Implementation_Plan.md](docs/03_AquaDig_Godot4_Game_Design_and_Claude_Implementation_Plan.md)
+
+## Run
+
+Open the folder in Godot 4.7.2 and press Play (main scene `res://scenes/main.tscn`, portrait 540×960).
+
+- Desktop: WASD / arrow keys move and drill (no drilling upward), **E** docks at the surface, **Esc** pauses.
+- Touch: left and right arrows sit under the left thumb, up and down under the right thumb.
+
+## Tests
+
+```bash
+godot --headless --path . -s res://tests/run_tests.gd
+```
+
+140 checks cover world determinism, digging rules, oxygen and rescue, cargo, the one-time treasure,
+frame-rate independence, crab cooldown, upgrades, family goals, offline fishing-net math (caps and
+clock rollback), save/backup recovery, and the humor event chains.
+
+## What's implemented (phases P0–P4 of the spec)
+
+| Area | Notes |
+|---|---|
+| Dive | Port of the prototype: 32×150 world from seed 7241 (same mulberry32 sequence), sand/rock/copper/gold/bedrock, and curio tiles that hold funny junk. Oxygen 100 s, cargo 10, crab chamber, and a 250-shell treasure plus Grandpa's compass. The sim runs at a fixed 60 Hz step. |
+| Home | A drawn house that visibly changes for each of the 5 family goals (no deadlines, and a delayed goal only adds a cosmetic line of dialogue). Includes a dialogue player, scrapbook and settings. |
+| Economy | Drill, oxygen and cargo upgrades use the prototype's costs, capped at level 4. Shells only go to the family through an explicit "Give to Family" button. |
+| Idle | Nori's fishing net unlocks after your first sale: 1 fish per 20 min, holds 6, accrues at most 4 h offline, and has two small upgrades. |
+| Humor | `data/humor.en.json` holds "while you were in the depths" news at the dock (including gag chains and follow-ups), radio chatter during dives, rescue quips and curio descriptions. Effects only ever give small amounts of shells or cosmetic home props (hamster cage, medal, pager). |
+| Save | `user://save.json`, written to a temp file first and backed up. Mined tunnels persist, and a dive in progress resumes paused. |
+
+Not yet: Android export/device testing, pufferfish/eel and further regions (P5), the daily board and achievements (P6), and platform services (P7).
+
+## Layout
+
+```
+scenes/        main.tscn (switches screens), home.tscn, dive.tscn
+scripts/core   game.gd (autoload Game), progress.gd, save_service.gd, content.gd, time_source.gd
+scripts/world  world_model.gd          scripts/dive  dive_sim.gd (rules) + views
+scripts/home   home_view.gd, home_painter.gd
+scripts/story  humor.gd                scripts/audio sfx.gd (autoload Sfx, synthesized)
+data/          family_goals.json, dialogue.en.json, humor.en.json
+tests/         run_tests.gd
+```
